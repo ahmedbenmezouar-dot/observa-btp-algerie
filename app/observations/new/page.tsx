@@ -7,6 +7,7 @@ import { compressImage } from '../../../lib/image-utils';
 import { addToOfflineQueue } from '../../../lib/storage';
 import { Observation, ObservationSeverity, PhotoRecord } from '../../../types';
 import PhotoMarkupModal from '../../../components/PhotoMarkupModal';
+import { TEMPLATES_BY_LOT, QuickTemplateItem } from '../../../lib/quick-templates';
 import {
   Camera,
   Mic,
@@ -87,29 +88,22 @@ function NewObservationContent() {
   const [isRecording, setIsRecording] = useState(false);
   const [voiceNoteDuration, setVoiceNoteDuration] = useState<string>('');
 
-  // Modèles Rapides Fréquents
-  const quickTemplates = [
-    {
-      title: 'Écartement ferraillage non conforme au plan BET Ind. C',
-      desc: 'Mesure relevée à 22 cm au lieu de 15 cm. Risque pour le ferraillage de traction.',
-      sev: 'ARRET_CTC' as ObservationSeverity,
-    },
-    {
-      title: 'Absence de protection antichute sur trémie',
-      desc: 'Trémie non couverte sans lisses rigides ni plinthes d’arrêt. Risque mortel.',
-      sev: 'URGENT_HSE' as ObservationSeverity,
-    },
-    {
-      title: 'Fourreaux électriques non obturés / traversée d’eau',
-      desc: 'Infiltration d’eau sous tableau TGBT général. Nécessite calfeutrement coupe-feu.',
-      sev: 'SOUS_24H' as ObservationSeverity,
-    },
-    {
-      title: 'Nid de cailloux important au pied de poteau',
-      desc: 'Reprise urgente au mortier de résine structural R4 avant poursuite du coulage.',
-      sev: 'SOUS_48H' as ObservationSeverity,
-    },
-  ];
+  const selectedLot = targetChantier?.lots.find((l) => l.id === selectedLotId);
+
+  // --- FILTRAGE INTELLIGENT DES MODÈLES SELON LE LOT SÉLECTIONNÉ & LA PHOTO ---
+  const dynamicQuickTemplates = React.useMemo(() => {
+    if (!selectedLot) return TEMPLATES_BY_LOT.slice(0, 4);
+
+    const lotText = `${selectedLot.name} ${selectedLot.code}`.toLowerCase();
+    
+    // Trouver les modèles correspondants au corps d'état
+    const matched = TEMPLATES_BY_LOT.filter((tmpl) => {
+      if (tmpl.lotKeywords.includes('*')) return true; // Modèles transversaux (HSE)
+      return tmpl.lotKeywords.some((kw) => lotText.includes(kw));
+    });
+
+    return matched.length > 0 ? matched : TEMPLATES_BY_LOT.slice(0, 4);
+  }, [selectedLot?.id, selectedLot?.name]);
 
   // Gestion des photos & compression
   const handlePhotoCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -229,8 +223,6 @@ function NewObservationContent() {
       setVoiceNoteDuration('0:24');
     }, 1800);
   };
-
-  const selectedLot = targetChantier?.lots.find((l) => l.id === selectedLotId);
 
   // Soumission
   const handleSubmit = (e: React.FormEvent) => {
@@ -530,39 +522,56 @@ function NewObservationContent() {
           )}
         </section>
 
-        {/* 3. Modèles Rapides Fréquents (Explication : Clic direct = pré-remplissage instantané) */}
-        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-2.5">
+        {/* 3. Modèles Rapides Adaptés au Lot Sélectionné & Conseils Photo */}
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-primary" />
-              <span>Modèles Rapides Fréquents</span>
+              <span>Modèles Rapides Dédiés : <span className="text-primary">{selectedLot?.name}</span></span>
             </span>
             <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded font-extrabold uppercase">
-              1 Clic = Pré-rempli
+              Lié au lot choisi
             </span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Cliquez sur un modèle récurrent ci-dessous pour remplir automatiquement le titre, les instructions et l’urgence :
+            Ces modèles sont calculés spécifiquement pour le lot <strong className="text-slate-700 dark:text-slate-300">{selectedLot?.name}</strong>. Cliquez pour pré-remplir la réserve et recevoir les conseils de cadrage photo :
           </p>
 
-          <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
-            {quickTemplates.map((tmpl, idx) => (
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar py-1">
+            {dynamicQuickTemplates.map((tmpl) => (
               <button
                 type="button"
-                key={idx}
+                key={tmpl.id}
                 onClick={() => {
                   setTitle(tmpl.title);
                   setDescription(tmpl.desc);
                   setSeverity(tmpl.sev);
                 }}
-                className="shrink-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-orange-950/30 border border-slate-200 dark:border-slate-700 text-left max-w-[240px] text-xs transition-all active:scale-95 group"
+                className="shrink-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-orange-950/30 border border-slate-200 dark:border-slate-700 text-left max-w-[260px] text-xs transition-all active:scale-95 group space-y-1.5"
               >
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase ${
+                    tmpl.sev === 'ARRET_CTC'
+                      ? 'bg-red-100 text-red-700'
+                      : tmpl.sev === 'URGENT_HSE'
+                      ? 'bg-orange-100 text-orange-700'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {tmpl.sev.replace('_', ' ')}
+                  </span>
+                </div>
                 <div className="font-extrabold text-slate-900 dark:text-white group-hover:text-primary truncate">
                   {tmpl.title}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                   {tmpl.desc}
                 </div>
+                {tmpl.photoSuggestion && (
+                  <div className="pt-1 border-t border-slate-200 dark:border-slate-700/60 text-[10px] text-primary font-bold flex items-center gap-1">
+                    <span>📷 Conseil photo :</span>
+                    <span className="truncate">{tmpl.photoSuggestion}</span>
+                  </div>
+                )}
               </button>
             ))}
           </div>
