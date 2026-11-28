@@ -80,6 +80,8 @@ export default function AnnuairePage() {
   const [inviteRole, setInviteRole] = useState('SOUS_TRAITANT');
   const [inviteCompany, setInviteCompany] = useState('');
   const [invitePhone, setInvitePhone] = useState('+213 ');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteChannel, setInviteChannel] = useState<'SMS' | 'EMAIL' | 'WHATSAPP'>('EMAIL');
   const [inviteSuccess, setInviteSuccess] = useState(false);
 
   // Synchroniser le filtre avec le chantier actif
@@ -1130,17 +1132,21 @@ export default function AnnuairePage() {
                     chantiers.find((c) => c.id === selectedChantierFilter) || activeChantier || chantiers[0];
 
                   const newCustomId = `custom-single-${Date.now()}`;
+                  const finalEmail = inviteEmail.trim()
+                    ? inviteEmail.trim()
+                    : `contact@${inviteCompany.toLowerCase().replace(/[^a-z]/g, '') || 'intervenant'}.dz`;
+
                   const newMember: IntervenantWithInvite = {
                     id: newCustomId,
                     name: inviteName,
                     role: inviteRole === 'SOUS_TRAITANT' ? 'Sous-traitant / Chef de Lot' : inviteRole,
                     company: inviteCompany,
                     phone: invitePhone,
-                    email: `contact@${inviteCompany.toLowerCase().replace(/[^a-z]/g, '')}.dz`,
+                    email: finalEmail,
                     type: inviteRole,
                     status: 'EN_ATTENTE',
                     sentDate: new Date().toISOString().slice(0, 10),
-                    channel: 'SMS',
+                    channel: inviteChannel,
                     icon: Building2,
                     chantierId: targetChantierObj.id,
                     chantierName: targetChantierObj.name,
@@ -1153,7 +1159,7 @@ export default function AnnuairePage() {
                     [newCustomId]: {
                       status: 'EN_ATTENTE',
                       sentDate: new Date().toISOString().slice(0, 10),
-                      channel: 'SMS',
+                      channel: inviteChannel,
                     },
                   };
                   saveInvitationMap(newMap);
@@ -1164,6 +1170,8 @@ export default function AnnuairePage() {
                     setIsInviteOpen(false);
                     setInviteName('');
                     setInviteCompany('');
+                    setInvitePhone('+213 ');
+                    setInviteEmail('');
                   }, 1200);
                 }}
                 className="space-y-3 text-xs"
@@ -1212,17 +1220,83 @@ export default function AnnuairePage() {
                   />
                 </div>
 
+                {/* Email Pro Field */}
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">
-                    Numéro de Téléphone Mobile (+213...) *
+                    Adresse Email Pro {inviteChannel === 'EMAIL' ? '*' : '(Optionnelle)'}
                   </label>
-                  <input
-                    type="tel"
-                    required
-                    value={invitePhone}
-                    onChange={(e) => setInvitePhone(e.target.value)}
-                    className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-semibold"
-                  />
+                  <div className="relative">
+                    <input
+                      type="email"
+                      required={inviteChannel === 'EMAIL'}
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="Ex: ingenieur@archi-dz.com"
+                      className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                    />
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Numéro de Téléphone Mobile (+213...) {inviteChannel === 'SMS' ? '*' : '(Optionnel)'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="tel"
+                      required={inviteChannel === 'SMS'}
+                      value={invitePhone}
+                      onChange={(e) => setInvitePhone(e.target.value)}
+                      className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                    />
+                    <Smartphone className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* Canal d'invitation */}
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Canal d'envoi de l'invitation :
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInviteChannel('EMAIL')}
+                      className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                        inviteChannel === 'EMAIL'
+                          ? 'border-blue-600 bg-blue-50/80 font-bold text-blue-900 shadow-xs'
+                          : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      <Mail className="w-4 h-4 text-blue-600 mb-0.5" />
+                      <span className="text-[11px]">Par Email</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInviteChannel('SMS')}
+                      className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                        inviteChannel === 'SMS'
+                          ? 'border-primary bg-orange-50/80 font-bold text-orange-950 shadow-xs'
+                          : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      <Smartphone className="w-4 h-4 text-primary mb-0.5" />
+                      <span className="text-[11px]">Par SMS</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInviteChannel('WHATSAPP')}
+                      className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                        inviteChannel === 'WHATSAPP'
+                          ? 'border-emerald-600 bg-emerald-50/80 font-bold text-emerald-950 shadow-xs'
+                          : 'border-slate-200 hover:bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      <MessageSquare className="w-4 h-4 text-emerald-600 mb-0.5" />
+                      <span className="text-[11px]">WhatsApp</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="pt-2 flex gap-2">
@@ -1235,9 +1309,10 @@ export default function AnnuairePage() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs shadow-sm"
+                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs shadow-sm flex items-center justify-center gap-1.5"
                   >
-                    Confirmer & Inviter
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Inviter via {inviteChannel}</span>
                   </button>
                 </div>
               </form>
