@@ -16,6 +16,37 @@ export interface UserProfile {
   wilaya: string;
   avatar?: string;
   assignedLotId?: string;
+  // Facturation & Organisation
+  nif?: string; // Numéro d'Identification Fiscale
+  rc?: string;  // Registre de Commerce
+  address?: string;
+  notificationsEnabled?: boolean;
+}
+
+export type SubscriptionPlanTier = 'CHANTIER_STARTER' | 'PRO_ENTREPRISE' | 'CORPORATE_NATIONAL';
+
+export interface SubscriptionInfo {
+  tier: SubscriptionPlanTier;
+  planName: string;
+  priceDZD: number; // en Dinars Algériens DZD
+  billingCycle: 'MENSUEL' | 'ANNUEL';
+  status: 'ACTIF' | 'EN_RENOUVELLEMENT' | 'EXPIRE';
+  startDate: string;
+  renewalDate: string;
+  maxChantiers: number;
+  currentChantiersCount: number;
+  maxUsers: number;
+  currentUsersCount: number;
+  features: string[];
+  invoices: {
+    id: string;
+    invoiceNumber: string;
+    date: string;
+    amountDZD: number;
+    paymentMethod: 'CIB_EDAHABIA' | 'VIREMENT_BANCAIRE' | 'CHEQUE_BANC';
+    status: 'PAYEE' | 'EN_ATTENTE';
+    pdfUrl?: string;
+  }[];
 }
 
 export type ObservationSeverity = 

@@ -25,6 +25,7 @@ export default function DesktopSidebar() {
     { label: 'Journal des Observations', href: '/observations', icon: ClipboardList },
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
+    { label: 'Profil & Abonnement BTP', href: '/profil', icon: Users },
   ];
 
   return (
