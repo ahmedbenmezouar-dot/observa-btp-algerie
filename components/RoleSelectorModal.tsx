@@ -53,6 +53,8 @@ export default function RoleSelectorModal() {
         <div className="p-6 space-y-3 overflow-y-auto">
           {allUsers.map((user) => {
             const isSelected = currentUser.id === user.id;
+            const isSuperAdmin = user.role === 'SUPER_ADMIN';
+
             return (
               <button
                 key={user.id}
@@ -62,24 +64,33 @@ export default function RoleSelectorModal() {
                 }}
                 className={`w-full p-4 rounded-xl border-2 text-left flex items-start gap-4 transition-all active:scale-[0.99] ${
                   isSelected
-                    ? 'border-primary bg-orange-50/50 shadow-sm'
+                    ? isSuperAdmin
+                      ? 'border-purple-600 bg-purple-50/70 dark:bg-purple-950/40 shadow-md ring-2 ring-purple-400'
+                      : 'border-primary bg-orange-50/50 shadow-sm'
+                    : isSuperAdmin
+                    ? 'border-purple-300 dark:border-purple-800 bg-purple-50/30 dark:bg-purple-950/10 hover:border-purple-500'
                     : 'border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50'
                 }`}
               >
-                <div className="p-2.5 rounded-xl bg-slate-100 shrink-0">
+                <div className={`p-2.5 rounded-xl shrink-0 ${isSuperAdmin ? 'bg-purple-100 text-purple-700' : 'bg-slate-100'}`}>
                   {roleIcons[user.role]}
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display font-extrabold text-sm text-slate-900 truncate">
-                      {user.name}
+                    <span className="font-display font-extrabold text-sm text-slate-900 truncate flex items-center gap-2">
+                      <span>{user.name}</span>
+                      {isSuperAdmin && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-purple-600 text-amber-300 text-[9px] font-black uppercase">
+                          Accès Racine
+                        </span>
+                      )}
                     </span>
                     <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded bg-slate-200 text-slate-800">
                       {user.wilaya}
                     </span>
                   </div>
-                  <div className="text-xs font-bold text-primary mb-1">
+                  <div className={`text-xs font-bold mb-1 ${isSuperAdmin ? 'text-purple-600' : 'text-primary'}`}>
                     {user.roleLabel} • {user.company}
                   </div>
                   <p className="text-xs text-slate-600 line-clamp-2">
@@ -88,7 +99,7 @@ export default function RoleSelectorModal() {
                 </div>
 
                 {isSelected && (
-                  <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
+                  <div className={`w-6 h-6 rounded-full text-white flex items-center justify-center shrink-0 ${isSuperAdmin ? 'bg-purple-600' : 'bg-primary'}`}>
                     <Check className="w-4 h-4 font-black" />
                   </div>
                 )}

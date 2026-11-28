@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useApp } from '../../context/AppContext';
 import { UserProfile, SubscriptionInfo, SubscriptionPlanTier } from '../../types';
 import { setCurrentUser } from '../../lib/storage';
@@ -31,10 +32,11 @@ import {
   Camera,
   Upload,
   Image as ImageIcon,
+  Crown,
 } from 'lucide-react';
 
 export default function ProfilAbonnementPage() {
-  const { currentUser, chantiers, refreshData } = useApp();
+  const { currentUser, chantiers, refreshData, switchUser, allUsers, setIsRoleModalOpen } = useApp();
 
   const [activeTab, setActiveTab] = useState<'PROFIL' | 'ABONNEMENT' | 'FACTURES'>('PROFIL');
 
@@ -48,6 +50,34 @@ export default function ProfilAbonnementPage() {
   const [nif, setNif] = useState('001916012345678');
   const [rc, setRc] = useState('16/00-0987654B19');
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // Synchronisation avec currentUser
+  useEffect(() => {
+    setName(currentUser.name);
+    setCompany(currentUser.company);
+    setEmail(currentUser.email);
+    setPhone(currentUser.phone);
+    setWilaya(currentUser.wilaya);
+    setUserAvatar(currentUser.avatar);
+  }, [currentUser]);
+
+  // Bascule rapide vers le rôle Super Admin pour les tests
+  const handleSwitchToSuperAdmin = () => {
+    const superAdminUser = allUsers.find((u) => u.role === 'SUPER_ADMIN') || {
+      id: 'user-superadmin-1',
+      name: 'Yacine Amrani (Super Admin)',
+      role: 'SUPER_ADMIN' as const,
+      roleLabel: 'Super Administrateur Plateforme',
+      company: 'OBSERVA BTP Algérie HQ',
+      phone: '+213 560 00 00 01',
+      email: 'admin@observa-btp.dz',
+      wilaya: 'Alger (16)',
+      avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=160&q=80',
+    };
+    switchUser(superAdminUser.id);
+    setCurrentUser(superAdminUser);
+    refreshData();
+  };
 
   // Photo de profil
   const [userAvatar, setUserAvatar] = useState(currentUser.avatar);
@@ -412,6 +442,55 @@ export default function ProfilAbonnementPage() {
       {/* ================= ONGLET 1 : INFORMATIONS PROFIL & ENTREPRISE ================= */}
       {activeTab === 'PROFIL' && (
         <form onSubmit={handleSaveProfile} className="space-y-6">
+          {/* BANDEAU DE TEST & BASCULE DIRECTE : RÔLE SUPER ADMIN */}
+          <div className="bg-gradient-to-r from-purple-950 via-slate-900 to-slate-900 rounded-2xl p-5 border-2 border-purple-500/50 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-amber-400 shrink-0 shadow-inner">
+                <Crown className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-display font-black text-sm text-white">
+                    Mode Test : Rôle Super Administrateur Plateforme
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-300 text-[10px] font-black uppercase border border-purple-400/30">
+                    Accès Racine Global
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Basculez instantanément sur le profil <strong>Super Admin</strong> pour tester la gestion multi-tenants, les quotas chantiers, la facturation en DZD et l'audit de sécurité.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {currentUser.role === 'SUPER_ADMIN' ? (
+                <div className="flex items-center gap-2">
+                  <span className="h-10 px-4 rounded-xl bg-purple-600 text-white font-black text-xs flex items-center gap-1.5 shadow-sm">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                    <span>Super Admin Actif ✓</span>
+                  </span>
+                  <Link
+                    href="/admin"
+                    className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-purple-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all"
+                  >
+                    <span>Console Admin</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSwitchToSuperAdmin}
+                  className="h-11 px-5 rounded-xl bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-purple-600/40 transition-all cursor-pointer"
+                >
+                  <Crown className="w-4 h-4 text-amber-300" />
+                  <span>Activer Rôle Super Admin</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div>
@@ -424,14 +503,68 @@ export default function ProfilAbonnementPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCreateCompanyModal(true)}
-                className="h-10 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
-              >
-                <Plus className="w-4 h-4" />
-                <span>+ Créer mon Entreprise</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setIsRoleModalOpen(true)}
+                  className="h-10 px-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all"
+                >
+                  <Crown className="w-3.5 h-3.5 text-purple-500" />
+                  <span>Changer de Rôle Démo</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCreateCompanyModal(true)}
+                  className="h-10 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>+ Créer mon Entreprise</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sélecteur Rapide de Rôle pour Test & Démonstration */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-750 space-y-2">
+              <label className="font-extrabold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <Crown className="w-4 h-4 text-purple-600" />
+                <span>Rôle Métier Actif (Sélecteur pour Tests & Évaluation)</span>
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value={currentUser.id}
+                  onChange={(e) => {
+                    switchUser(e.target.value);
+                    refreshData();
+                  }}
+                  className="sm:col-span-2 h-11 px-3 bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-800 rounded-xl text-slate-900 dark:text-white font-bold text-xs"
+                >
+                  {allUsers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.role === 'SUPER_ADMIN' ? '👑 ' : ''}{u.name} — {u.roleLabel} ({u.company})
+                    </option>
+                  ))}
+                </select>
+
+                {currentUser.role === 'SUPER_ADMIN' ? (
+                  <Link
+                    href="/admin"
+                    className="h-11 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Crown className="w-4 h-4 text-amber-300" />
+                    <span>Accéder Console Admin</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSwitchToSuperAdmin}
+                    className="h-11 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Crown className="w-4 h-4 text-amber-300" />
+                    <span>Devenir Super Admin</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

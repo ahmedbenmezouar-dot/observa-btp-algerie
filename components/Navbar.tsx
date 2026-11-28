@@ -104,18 +104,32 @@ export default function Navbar() {
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.name}
-                  className="w-8 h-8 rounded-full object-cover ring-2 ring-primary/40"
+                  className={`w-8 h-8 rounded-full object-cover ring-2 ${
+                    currentUser.role === 'SUPER_ADMIN' ? 'ring-purple-500' : 'ring-primary/40'
+                  }`}
                 />
-                <span className="absolute -bottom-1 -right-1 px-1 py-0.2 bg-slate-800 dark:bg-slate-700 text-white text-[8px] font-black rounded uppercase">
-                  {currentUser.role.substring(0, 3)}
+                <span
+                  className={`absolute -bottom-1 -right-1 px-1 py-0.2 text-[8px] font-black rounded uppercase ${
+                    currentUser.role === 'SUPER_ADMIN'
+                      ? 'bg-purple-600 text-amber-300 ring-1 ring-amber-400'
+                      : 'bg-slate-800 dark:bg-slate-700 text-white'
+                  }`}
+                >
+                  {currentUser.role === 'SUPER_ADMIN' ? '👑 SUP' : currentUser.role.substring(0, 3)}
                 </span>
               </div>
               <div className="hidden md:flex flex-col">
                 <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
                   {currentUser.name}
                 </span>
-                <span className="text-[10px] font-bold text-primary uppercase">
-                  {currentUser.roleLabel}
+                <span
+                  className={`text-[10px] font-bold uppercase ${
+                    currentUser.role === 'SUPER_ADMIN'
+                      ? 'text-purple-600 dark:text-purple-400 font-black'
+                      : 'text-primary'
+                  }`}
+                >
+                  {currentUser.role === 'SUPER_ADMIN' ? '👑 ' + currentUser.roleLabel : currentUser.roleLabel}
                 </span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
