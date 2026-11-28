@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '../../context/AppContext';
 import {
@@ -31,7 +31,14 @@ import {
   Car,
   BadgeCheck,
   Layers,
+  Upload,
+  Download,
+  FileSpreadsheet,
+  Copy,
+  Check,
+  ExternalLink,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 const WhatsAppIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -445,6 +452,23 @@ export default function PromotionImmobilierePage() {
   const [logements, setLogements] = useState<LogementPromotion[]>(INITIAL_LOGEMENTS);
   const [partiesCommunes, setPartiesCommunes] = useState<PartieCommuneStanding[]>(INITIAL_PARTIES_COMMUNES);
 
+  // Charger depuis le localStorage au montage si existant
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('observa_promotion_logements');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setLogements(parsed);
+          }
+        } catch (e) {
+          console.error('Erreur lecture localStorage:', e);
+        }
+      }
+    }
+  }, []);
+
   const [activeTab, setActiveTab] = useState<'MATRICE' | 'ACQUEREURS' | 'PARTIES_COMMUNES'>('MATRICE');
   const [filterBloc, setFilterBloc] = useState<string>('TOUS');
   const [filterStatut, setFilterStatut] = useState<string>('TOUS');
@@ -455,6 +479,354 @@ export default function PromotionImmobilierePage() {
 
   // Modale PV de Livraison Officiel
   const [showPvModal, setShowPvModal] = useState<boolean>(false);
+
+  // État Modale Import Excel / Sheets
+  const [showImportModal, setShowImportModal] = useState<boolean>(false);
+  const [importMethod, setImportMethod] = useState<'FILE' | 'PASTE' | 'SHEETS'>('FILE');
+  const [pastedText, setPastedText] = useState<string>('');
+  const [googleSheetsUrl, setGoogleSheetsUrl] = useState<string>('');
+  const [previewLogements, setPreviewLogements] = useState<LogementPromotion[]>([]);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
+
+  // Helper pour normaliser les statuts importés
+  const normalizeStatut = (val: any): StatutLogement => {
+    const s = String(val || '').toUpperCase().trim();
+    if (s.includes('CLE') || s.includes('LIVR') || s.includes('REMIS')) return 'CLES_REMISES';
+    if (s.includes('PRET') || s.includes('ZERO') || s.includes('BON')) return 'PRET_A_LIVRER';
+    if (s.includes('RESERVE') || s.includes('INSTANCE') || s.includes('DEFICIT')) return 'RESERVES_EN_COURS';
+    return 'EN_FINITIONS';
+  };
+
+  // Convertir des lignes brutes (JSON ou tableau) en LogementPromotion[]
+  const parseRowsToLogements = (rawRows: any[]): LogementPromotion[] => {
+    if (!rawRows || !rawRows.length) return [];
+    
+    return rawRows
+      .filter((row) => {
+        // Ignorer lignes vides
+        const keys = Object.keys(row);
+        return keys.some((k) => String(row[k] || '').trim().length > 0);
+      })
+      .map((row, idx) => {
+        // Recherche clé insensible à la casse
+        const findVal = (...aliases: string[]) => {
+          for (const alias of aliases) {
+            for (const k of Object.keys(row)) {
+              if (k.trim().toLowerCase() === alias.toLowerCase()) {
+                return row[k];
+              }
+            }
+          }
+          return undefined;
+        };
+
+        const numero = String(findVal('numero', 'num', 'logement', 'appt', 'appartement', 'n°') || `L-${idx + 1}`).trim();
+        const bloc = String(findVal('bloc', 'batiment', 'bat', 'tour', 'immeuble') || 'Bloc A').trim();
+        const etageRaw = findVal('etage', 'niveau', 'étage');
+        const etage = !isNaN(Number(etageRaw)) ? Number(etageRaw) : (numero.match(/\d+/) ? Math.floor(Number(numero.match(/\d+/)![0]) / 100) : 1);
+        const normalizeType = (t: string): 'F2' | 'F3' | 'F4' | 'F5' | 'DUPLEX' | 'PENTHOUSE' => {
+          const up = t.toUpperCase().trim();
+          if (up.includes('PENTHOUSE') || up.includes('PENT')) return 'PENTHOUSE';
+          if (up.includes('DUPLEX')) return 'DUPLEX';
+          if (up.includes('F5')) return 'F5';
+          if (up.includes('F4')) return 'F4';
+          if (up.includes('F2')) return 'F2';
+          return 'F3';
+        };
+
+        const type = normalizeType(String(findVal('type', 'typologie', 'modele') || 'F3'));
+        const surfaceRaw = findVal('surfacem2', 'surface', 'superficie', 'm2', 'sup');
+        const surfaceM2 = !isNaN(Number(surfaceRaw)) ? Number(surfaceRaw) : 100;
+        const boxParking = findVal('boxparking', 'box', 'parking', 'garage', 'stationnement') ? String(findVal('boxparking', 'box', 'parking', 'garage', 'stationnement')).trim() : undefined;
+        const statut = normalizeStatut(findVal('statut', 'etat', 'status', 'situation'));
+
+        // Données Acquéreur
+        const nom = findVal('acquereurnom', 'acquereur', 'client', 'proprietaire', 'nom');
+        const tel = findVal('acquereurtel', 'telephone', 'mobile', 'tel', 'contact');
+        const email = findVal('acquereuremail', 'email', 'mail');
+        const dateResa = findVal('datereservation', 'reservation', 'date_achat');
+        const dateVisite = findVal('datevisite', 'visite', 'prelivraison', 'date_visite');
+        const optionsTMARaw = findVal('optionstma', 'tma', 'options', 'finition');
+
+        let acquereur = undefined;
+        if (nom || tel || email) {
+          acquereur = {
+            nom: String(nom || 'Client Réservataire').trim(),
+            telephone: tel ? String(tel).trim() : '+213 550 00 00 00',
+            email: email ? String(email).trim() : undefined,
+            dateReservation: dateResa ? String(dateResa).trim() : '01/06/2024',
+            dateVisitePreLivraison: dateVisite ? String(dateVisite).trim() : undefined,
+            optionsTMA: optionsTMARaw ? String(optionsTMARaw).split(';').map((s) => s.trim()).filter(Boolean) : undefined,
+          };
+        }
+
+        const totalReservesRaw = findVal('totalreserves', 'reserves', 'nb_reserves');
+        const totalReserves = !isNaN(Number(totalReservesRaw)) ? Number(totalReservesRaw) : (statut === 'RESERVES_EN_COURS' ? 2 : 0);
+        const reservesLeveesRaw = findVal('reserveslevees', 'levees', 'leve');
+        const reservesLevees = !isNaN(Number(reservesLeveesRaw)) ? Number(reservesLeveesRaw) : (statut === 'PRET_A_LIVRER' || statut === 'CLES_REMISES' ? 2 : 0);
+
+        return {
+          id: `log-imp-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+          numero,
+          bloc,
+          etage,
+          type,
+          surfaceM2,
+          boxParking,
+          statut,
+          acquereur,
+          pieces: [
+            { id: 'p1', nom: 'Hall Entrée & Dégagement', conforme: totalReserves === 0, reservesCount: totalReserves > 0 ? 1 : 0 },
+            { id: 'p2', nom: 'Salon / Séjour', conforme: true, reservesCount: 0 },
+            { id: 'p3', nom: 'Cuisine & Séchoir', conforme: totalReserves <= 1, reservesCount: totalReserves > 1 ? 1 : 0 },
+            { id: 'p4', nom: 'Chambres & Salle de bain', conforme: true, reservesCount: 0 },
+          ],
+          totalReserves,
+          reservesLevees,
+          compteurs: {
+            electriciteSonelgaz: `E-${Math.floor(1000000 + Math.random() * 9000000)}`,
+            gazSonelgaz: `G-${Math.floor(100000 + Math.random() * 900000)}`,
+            eauSeorAde: `W-${Math.floor(10000 + Math.random() * 90000)}`,
+          },
+          nombreJeuxCles: 3,
+        };
+      });
+  };
+
+  // 1. Télécharger un modèle Excel exemple
+  const handleDownloadTemplate = () => {
+    const templateData = [
+      {
+        Numero: 'A101',
+        Bloc: 'Bloc A',
+        Etage: 1,
+        Type: 'F3',
+        SurfaceM2: 105,
+        BoxParking: 'Place N°01 (S-1)',
+        Statut: 'PRET_A_LIVRER',
+        AcquereurNom: 'M. Rachid Benali',
+        AcquereurTel: '+213 661 11 22 33',
+        AcquereurEmail: 'rachid.benali@gmail.com',
+        DateReservation: '15/01/2024',
+        DateVisite: '20/11/2026',
+        OptionsTMA: 'Dalle de sol 80x80; Chauffage central',
+        TotalReserves: 0,
+        ReservesLevees: 2,
+      },
+      {
+        Numero: 'A102',
+        Bloc: 'Bloc A',
+        Etage: 1,
+        Type: 'F4',
+        SurfaceM2: 135,
+        BoxParking: 'Place N°02 (S-1)',
+        Statut: 'RESERVES_EN_COURS',
+        AcquereurNom: 'Mme Amel Zerrouki',
+        AcquereurTel: '+213 550 44 55 66',
+        AcquereurEmail: 'a.zerrouki@yahoo.fr',
+        DateReservation: '10/02/2024',
+        DateVisite: '24/11/2026',
+        OptionsTMA: 'Cuisine équipée haut standing',
+        TotalReserves: 2,
+        ReservesLevees: 1,
+      },
+      {
+        Numero: 'A201',
+        Bloc: 'Bloc A',
+        Etage: 2,
+        Type: 'F4',
+        SurfaceM2: 142,
+        BoxParking: 'Box N°03 (S-1)',
+        Statut: 'CLES_REMISES',
+        AcquereurNom: 'Dr. Kamel Haddad',
+        AcquereurTel: '+213 770 99 88 77',
+        AcquereurEmail: 'dr.haddad@clinique.dz',
+        DateReservation: '05/01/2024',
+        DateVisite: '18/11/2026',
+        OptionsTMA: 'Porte blindée Turque; Sanitaire suspendu',
+        TotalReserves: 0,
+        ReservesLevees: 3,
+      },
+      {
+        Numero: 'B101',
+        Bloc: 'Bloc B',
+        Etage: 1,
+        Type: 'F3',
+        SurfaceM2: 95,
+        BoxParking: 'Place N°08 (S-1)',
+        Statut: 'EN_FINITIONS',
+        AcquereurNom: 'M. Sofiane Belkacem',
+        AcquereurTel: '+213 662 33 44 55',
+        AcquereurEmail: '',
+        DateReservation: '20/03/2024',
+        DateVisite: '',
+        OptionsTMA: '',
+        TotalReserves: 0,
+        ReservesLevees: 0,
+      },
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(templateData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Matrice Logements Promotion');
+    XLSX.writeFile(wb, 'modele_promotion_immobiliere_observa.xlsx');
+  };
+
+  // 2. Traitement du fichier uploadé (.xlsx, .xls, .csv)
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setImportError(null);
+    setImportSuccess(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const bstr = evt.target?.result;
+        const wb = XLSX.read(bstr, { type: 'binary' });
+        const firstSheetName = wb.SheetNames[0];
+        const ws = wb.Sheets[firstSheetName];
+        const rawJson = XLSX.utils.sheet_to_json(ws);
+        
+        if (!rawJson || rawJson.length === 0) {
+          setImportError('Le fichier semble vide ou ne contient aucune ligne valide.');
+          return;
+        }
+
+        const parsed = parseRowsToLogements(rawJson);
+        if (parsed.length === 0) {
+          setImportError('Impossible d’identifier les colonnes (Numéro, Bloc, Type, Surface...). Téléchargez le modèle.');
+          return;
+        }
+
+        setPreviewLogements(parsed);
+        setImportSuccess(`${parsed.length} logement(s) détecté(s) avec succès depuis le fichier.`);
+      } catch (err: any) {
+        console.error(err);
+        setImportError(`Erreur lors de la lecture du fichier : ${err.message || 'Format non reconnu'}`);
+      }
+    };
+    reader.readAsBinaryString(file);
+  };
+
+  // 3. Traitement Copier-Coller depuis Google Sheets ou Excel
+  const handleParsePastedText = () => {
+    setImportError(null);
+    setImportSuccess(null);
+    if (!pastedText.trim()) {
+      setImportError('Veuillez coller le tableau copié depuis votre Google Sheets ou Excel.');
+      return;
+    }
+
+    try {
+      // Découper par lignes
+      const lines = pastedText.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        setImportError('Le texte collé doit comporter au moins une ligne d’en-tête et une ligne de données.');
+        return;
+      }
+
+      // Détecter délimiteur : tabulation (\t) pour sheets/excel, sinon virgule (,) ou point-virgule (;)
+      const firstLine = lines[0];
+      let delimiter = '\t';
+      if (firstLine.includes('\t')) delimiter = '\t';
+      else if (firstLine.includes(';')) delimiter = ';';
+      else if (firstLine.includes(',')) delimiter = ',';
+
+      const headers = firstLine.split(delimiter).map((h) => h.replace(/^["']|["']$/g, '').trim());
+      const rawRows = lines.slice(1).map((line) => {
+        const cols = line.split(delimiter).map((c) => c.replace(/^["']|["']$/g, '').trim());
+        const rowObj: any = {};
+        headers.forEach((h, i) => {
+          rowObj[h] = cols[i] !== undefined ? cols[i] : '';
+        });
+        return rowObj;
+      });
+
+      const parsed = parseRowsToLogements(rawRows);
+      if (parsed.length === 0) {
+        setImportError('Aucun logement n’a pu être extrait. Vérifiez les en-têtes collés.');
+        return;
+      }
+
+      setPreviewLogements(parsed);
+      setImportSuccess(`${parsed.length} logement(s) importé(s) depuis le presse-papier.`);
+    } catch (err: any) {
+      setImportError(`Erreur d'analyse : ${err.message}`);
+    }
+  };
+
+  // 4. Traitement URL Google Sheets public (export CSV)
+  const handleFetchGoogleSheets = async () => {
+    setImportError(null);
+    setImportSuccess(null);
+    if (!googleSheetsUrl.trim()) {
+      setImportError('Veuillez renseigner le lien de votre feuille Google Sheets.');
+      return;
+    }
+
+    try {
+      // Transformer le lien Google Sheets en lien d'export CSV si c'est une URL docs.google.com/spreadsheets/d/ID/edit
+      let exportUrl = googleSheetsUrl.trim();
+      const match = exportUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (match && match[1]) {
+        const sheetId = match[1];
+        // Chercher gid éventuel
+        const gidMatch = exportUrl.match(/gid=([0-9]+)/);
+        const gid = gidMatch ? gidMatch[1] : '0';
+        exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+      }
+
+      const res = await fetch(exportUrl);
+      if (!res.ok) {
+        throw new Error(`Google Sheets a renvoyé l'erreur HTTP ${res.status}. Assurez-vous que le lien est partagé en 'Tous les utilisateurs disposant du lien peuvent consulter'.`);
+      }
+      const csvText = await res.text();
+      const wb = XLSX.read(csvText, { type: 'string' });
+      const firstSheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[firstSheetName];
+      const rawJson = XLSX.utils.sheet_to_json(ws);
+
+      const parsed = parseRowsToLogements(rawJson);
+      if (parsed.length === 0) {
+        setImportError('Le Google Sheets a été lu mais aucun logement n’a été identifié. Téléchargez le modèle Excel pour adapter vos colonnes.');
+        return;
+      }
+
+      setPreviewLogements(parsed);
+      setImportSuccess(`${parsed.length} logement(s) synchronisé(s) depuis votre Google Sheets.`);
+    } catch (err: any) {
+      console.error(err);
+      setImportError(`Impossible de charger le Google Sheet en direct : ${err.message}. Conseil : Utilisez l'onglet 'Copier-Coller' (sélectionnez votre tableau sur Google Sheets, faites Ctrl+C puis collez-le ici).`);
+    }
+  };
+
+  // 5. Confirmer et enregistrer l'import (Remplacement ou Ajout)
+  const handleConfirmImport = (mode: 'REPLACE' | 'APPEND') => {
+    if (previewLogements.length === 0) return;
+
+    let updatedList: LogementPromotion[];
+    if (mode === 'REPLACE') {
+      updatedList = previewLogements;
+    } else {
+      // Éviter doublons sur le numéro de logement
+      const existingNums = new Set(logements.map((l) => `${l.bloc}-${l.numero}`));
+      const newItems = previewLogements.filter((l) => !existingNums.has(`${l.bloc}-${l.numero}`));
+      updatedList = [...logements, ...newItems];
+    }
+
+    setLogements(updatedList);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('observa_promotion_logements', JSON.stringify(updatedList));
+    }
+
+    setShowImportModal(false);
+    setPreviewLogements([]);
+    setImportSuccess(null);
+    setPastedText('');
+    setGoogleSheetsUrl('');
+  };
 
   // Filtrage
   const filteredLogements = logements.filter((l) => {
@@ -543,20 +915,33 @@ export default function PromotionImmobilierePage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              onClick={() => {
+                setShowImportModal(true);
+                setImportError(null);
+                setImportSuccess(null);
+                setPreviewLogements([]);
+              }}
+              className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center gap-2 shadow-md transition-all border border-emerald-400/30"
+              title="Importer un fichier Excel (.xlsx/.csv) ou copier/coller depuis Google Sheets"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Importer Excel / Sheets</span>
+            </button>
             <button
               onClick={() => setActiveTab('PARTIES_COMMUNES')}
-              className="h-10 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs flex items-center gap-2 border border-slate-700 transition-all"
+              className="h-10 px-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs flex items-center gap-2 border border-slate-700 transition-all"
             >
               <Droplets className="w-4 h-4 text-blue-400" />
               <span>Bâche & Équipements</span>
             </button>
             <button
               onClick={() => window.print()}
-              className="h-10 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center gap-2 shadow-md transition-all"
+              className="h-10 px-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center gap-2 shadow-md transition-all"
             >
               <Printer className="w-4 h-4" />
-              <span>Imprimer État Global</span>
+              <span>Imprimer État</span>
             </button>
           </div>
         </div>
@@ -1189,6 +1574,270 @@ export default function PromotionImmobilierePage() {
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimer le Procès-Verbal Officiel (PDF)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. MODALE D'IMPORTATION EXCEL / GOOGLE SHEETS / CSV */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
+          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 shadow-2xl space-y-6 my-8 border border-slate-200">
+            {/* Header Modale */}
+            <div className="flex items-start justify-between border-b pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="p-2 rounded-xl bg-emerald-100 text-emerald-800">
+                    <FileSpreadsheet className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-display font-black text-lg text-slate-900">
+                      Importer la Matrice des Logements
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Chargez vos appartements depuis Microsoft Excel (.xlsx/.csv) ou copiez-collez directement depuis Google Sheets.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowImportModal(false)}
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Télécharger le Modèle BTP & Sélecteur de méthode */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+              <div className="text-xs text-slate-600">
+                <span className="font-bold text-slate-800 block">Besoin d'un gabarit prêt à l'emploi ?</span>
+                Colonnes reconnues : Numéro, Bloc, Étage, Type, SurfaceM2, Box, Statut, AcquéreurNom, Téléphone...
+              </div>
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="h-9 px-4 rounded-xl bg-white hover:bg-slate-100 text-emerald-700 border border-emerald-300 font-black text-xs flex items-center gap-2 shadow-sm shrink-0 transition-all"
+              >
+                <Download className="w-4 h-4 text-emerald-600" />
+                <span>Télécharger Modèle Excel</span>
+              </button>
+            </div>
+
+            {/* Onglets de méthode d'import */}
+            <div className="flex border-b border-slate-200 gap-2">
+              <button
+                type="button"
+                onClick={() => setImportMethod('FILE')}
+                className={`pb-3 px-3 text-xs font-black border-b-2 flex items-center gap-2 transition-all ${
+                  importMethod === 'FILE'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                <Upload className="w-4 h-4" />
+                <span>Fichier Excel / CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportMethod('PASTE')}
+                className={`pb-3 px-3 text-xs font-black border-b-2 flex items-center gap-2 transition-all ${
+                  importMethod === 'PASTE'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                <Copy className="w-4 h-4" />
+                <span>Copier-Coller (Sheets / Excel)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportMethod('SHEETS')}
+                className={`pb-3 px-3 text-xs font-black border-b-2 flex items-center gap-2 transition-all ${
+                  importMethod === 'SHEETS'
+                    ? 'border-emerald-600 text-emerald-700'
+                    : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Lien Google Sheets en Ligne</span>
+              </button>
+            </div>
+
+            {/* Contenu Méthode 1 : Fichier Excel / CSV */}
+            {importMethod === 'FILE' && (
+              <div className="space-y-4">
+                <label className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all bg-slate-50 hover:bg-emerald-50/40 text-center">
+                  <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
+                    <FileSpreadsheet className="w-6 h-6" />
+                  </div>
+                  <span className="font-extrabold text-sm text-slate-800">
+                    Glissez votre fichier ici ou cliquez pour parcourir
+                  </span>
+                  <span className="text-xs text-slate-400 mt-1">
+                    Formats pris en charge : Microsoft Excel (.xlsx, .xls), Fichier CSV (.csv)
+                  </span>
+                  <input
+                    type="file"
+                    accept=".xlsx, .xls, .csv"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* Contenu Méthode 2 : Copier-Coller */}
+            {importMethod === 'PASTE' && (
+              <div className="space-y-3">
+                <div className="text-xs text-slate-600">
+                  <p>
+                    Ouvrez votre fichier dans <strong>Google Sheets</strong> ou <strong>Excel</strong>, sélectionnez les cellules avec les en-têtes (ex: Numéro, Type, Surface, Acquéreur...), faites <kbd className="px-1.5 py-0.5 bg-slate-100 border rounded font-mono text-[10px]">Ctrl+C</kbd> puis collez ci-dessous :
+                  </p>
+                </div>
+                <textarea
+                  value={pastedText}
+                  onChange={(e) => setPastedText(e.target.value)}
+                  placeholder="Collez ici les lignes (tabulations ou séparateurs)..."
+                  rows={6}
+                  className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleParsePastedText}
+                    className="h-9 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-2 transition-all"
+                  >
+                    <span>Analyser le texte collé</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Contenu Méthode 3 : Lien Google Sheets */}
+            {importMethod === 'SHEETS' && (
+              <div className="space-y-3">
+                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900">
+                  <strong>Important pour Google Sheets :</strong> Dans votre feuille Google Sheets, cliquez sur <em>Partager</em> et choisissez <em>"Tous les utilisateurs disposant du lien peuvent consulter"</em>.
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700">Lien Google Sheets :</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={googleSheetsUrl}
+                      onChange={(e) => setGoogleSheetsUrl(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+                      className="flex-1 h-10 px-3 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleFetchGoogleSheets}
+                      className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 shrink-0 transition-all"
+                    >
+                      <span>Synchroniser</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Messages d'erreur ou succès */}
+            {importError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{importError}</span>
+              </div>
+            )}
+
+            {importSuccess && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                <span>{importSuccess}</span>
+              </div>
+            )}
+
+            {/* Tableau d'aperçu avant validation */}
+            {previewLogements.length > 0 && (
+              <div className="space-y-3 pt-2 border-t border-slate-200">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-extrabold text-xs text-slate-900 flex items-center gap-1.5">
+                    <span>Aperçu des données détectées ({previewLogements.length} logements)</span>
+                  </h4>
+                  <span className="text-[11px] text-slate-400">Vérifiez les colonnes avant import</span>
+                </div>
+
+                <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-100 text-slate-600 text-[10px] uppercase font-bold sticky top-0">
+                      <tr>
+                        <th className="p-2">Logement</th>
+                        <th className="p-2">Bloc</th>
+                        <th className="p-2">Étage</th>
+                        <th className="p-2">Type</th>
+                        <th className="p-2">Surface</th>
+                        <th className="p-2">Statut Détecté</th>
+                        <th className="p-2">Acquéreur</th>
+                        <th className="p-2">Téléphone</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {previewLogements.slice(0, 15).map((log, i) => (
+                        <tr key={i} className="hover:bg-slate-50 text-[11px]">
+                          <td className="p-2 font-black text-slate-900">{log.numero}</td>
+                          <td className="p-2 text-slate-600">{log.bloc}</td>
+                          <td className="p-2 font-mono">{log.etage}</td>
+                          <td className="p-2 font-bold">{log.type}</td>
+                          <td className="p-2">{log.surfaceM2} m²</td>
+                          <td className="p-2">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">
+                              {log.statut}
+                            </span>
+                          </td>
+                          <td className="p-2 text-slate-800 font-semibold">{log.acquereur?.nom || '—'}</td>
+                          <td className="p-2 text-slate-500 font-mono text-[10px]">{log.acquereur?.telephone || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {previewLogements.length > 15 && (
+                    <div className="p-2 text-center text-[10px] text-slate-400 bg-slate-50">
+                      ... et {previewLogements.length - 15} autres logements
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions de confirmation */}
+                <div className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmImport('APPEND')}
+                    className="w-full sm:w-auto h-10 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-all"
+                  >
+                    Ajouter aux logements existants (+{previewLogements.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmImport('REPLACE')}
+                    className="w-full sm:w-auto h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>Remplacer toute la matrice ({previewLogements.length} logements)</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Pied de page modale */}
+            <div className="pt-2 flex justify-between border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="h-10 px-4 rounded-xl text-slate-500 hover:text-slate-800 font-bold text-xs"
+              >
+                Annuler
               </button>
             </div>
           </div>
