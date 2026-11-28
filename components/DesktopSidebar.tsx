@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   BarChart3,
   Sparkles,
+  Crown,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
@@ -30,6 +31,7 @@ export default function DesktopSidebar() {
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
     { label: 'Profil & Entreprise BTP', href: '/profil', icon: Users },
+    { label: 'Super Admin (Console)', href: '/admin', icon: Crown, badge: 'ROOT' },
   ];
 
   return (
@@ -55,14 +57,21 @@ export default function DesktopSidebar() {
             <Link
               key={link.href}
               href={link.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+              className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
                 isActive
                   ? 'bg-primary text-white shadow-sm'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span>{link.label}</span>
+              <div className="flex items-center gap-3">
+                <Icon className={`w-5 h-5 ${link.badge ? 'text-amber-400' : ''}`} />
+                <span>{link.label}</span>
+              </div>
+              {link.badge && (
+                <span className="px-1.5 py-0.5 text-[9px] font-black rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  {link.badge}
+                </span>
+              )}
             </Link>
           );
         })}

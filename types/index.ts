@@ -3,7 +3,8 @@ export type UserRole =
   | 'SOUS_TRAITANT' // Exécutant / Sous-traitant de lot
   | 'MOE'           // Maîtrise d'œuvre / Architecte / Ingénieur
   | 'CTC_BET'       // Contrôle technique CTC / Bureau d'études BET / HSE
-  | 'ADMIN';        // Direction de travaux / Admin Entreprise
+  | 'ADMIN'         // Direction de travaux / Admin Entreprise
+  | 'SUPER_ADMIN';  // Super Administrateur Global Plateforme SaaS BTP
 
 export interface UserProfile {
   id: string;
@@ -276,4 +277,66 @@ export interface PartieCommuneStanding {
   prestataire: string;
   dateDernierEssai: string;
   details: string;
+}
+
+// ==========================================
+// TYPES SUPER ADMIN & MULTI-TENANTS BTP
+// ==========================================
+
+export type OrganizationType = 
+  | 'PROMOTEUR_IMMOBILIER' 
+  | 'ENTREPRISE_TCE' 
+  | 'BUREAU_ETUDES_BET' 
+  | 'CTC_ORGANISME' 
+  | 'MAITRISE_OUVRAGE_PUBLIQUE';
+
+export interface TenantOrganization {
+  id: string;
+  nom: string;
+  type: OrganizationType;
+  wilayaSiege: string;
+  nif: string;
+  rc: string;
+  directeurNom: string;
+  contactEmail: string;
+  contactTel: string;
+  planAbonnement: SubscriptionPlanTier;
+  statut: 'ACTIF' | 'SUSPENDU' | 'EN_ESSAI' | 'EN_ATTENTE_PAIEMENT';
+  chantiersAlloues: number;
+  chantiersUtilises: number;
+  utilisateursAlloues: number;
+  utilisateursActifs: number;
+  modulePromotionActif: boolean;
+  dateInscription: string;
+  dateExpiration: string;
+  stockageUtiliseGo: number;
+  stockageMaxGo: number;
+}
+
+export interface PlatformAuditLog {
+  id: string;
+  date: string;
+  auteurNom: string;
+  auteurEmail: string;
+  auteurRole: string;
+  action: string;
+  categorie: 'SECURITE' | 'CHANTIER' | 'RESERVE' | 'ORGANISATION' | 'PAIEMENT';
+  details: string;
+  ipAddress: string;
+  statut: 'SUCCES' | 'AVERTISSEMENT' | 'ECHEC';
+}
+
+export interface PlatformInvoiceItem {
+  id: string;
+  numero: string;
+  organisationId: string;
+  organisationNom: string;
+  dateEmission: string;
+  dateEcheance: string;
+  montantHT: number;
+  tvaMontant: number; // 19%
+  montantTTC: number;
+  modeReglement: 'VIREMENT_BEA' | 'VIREMENT_BNA' | 'VIREMENT_CPA' | 'CHEQUE' | 'CIB_EDAHABIA';
+  statut: 'PAYEE' | 'EN_ATTENTE' | 'ANNULEE';
+  periode: string;
 }

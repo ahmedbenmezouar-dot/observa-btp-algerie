@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles } from 'lucide-react';
+import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles, Crown } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
@@ -67,6 +67,16 @@ export default function Navbar() {
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Promotion VEFA</span>
+          </Link>
+
+          {/* Raccourci vers Console Super Admin */}
+          <Link
+            href="/admin"
+            className="hidden xl:flex items-center gap-1.5 h-9 px-3 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-xs font-black hover:bg-purple-600 hover:text-white transition-all shadow-xs"
+            title="Accéder à la console Super Administrateur de la plateforme OBSERVA"
+          >
+            <Crown className="w-3.5 h-3.5 text-amber-500" />
+            <span>Super Admin</span>
           </Link>
         </div>
 
@@ -135,6 +145,16 @@ export default function Navbar() {
                 >
                   <CreditCard className="w-4 h-4 text-primary" />
                   <span>Mon Profil & Abonnement BTP</span>
+                </Link>
+
+                {/* Option Super Admin */}
+                <Link
+                  href="/admin"
+                  onClick={() => setIsUserMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors"
+                >
+                  <Crown className="w-4 h-4 text-amber-500" />
+                  <span>Console Super Admin (Multi-Tenants)</span>
                 </Link>
 
                 {/* Option 2: Changer de Rôle Démo */}

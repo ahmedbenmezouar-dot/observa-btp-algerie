@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { X, Check, HardHat, ShieldCheck, Ruler, Building, User } from 'lucide-react';
+import { X, Check, HardHat, ShieldCheck, Ruler, Building, User, Crown } from 'lucide-react';
 import { UserRole } from '../types';
 
 export default function RoleSelectorModal() {
@@ -11,6 +11,7 @@ export default function RoleSelectorModal() {
   if (!isRoleModalOpen) return null;
 
   const roleIcons: Record<UserRole, React.ReactNode> = {
+    SUPER_ADMIN: <Crown className="w-6 h-6 text-purple-600" />,
     CHEF_CHANTIER: <HardHat className="w-6 h-6 text-primary" />,
     SOUS_TRAITANT: <Building className="w-6 h-6 text-blue-600" />,
     MOE: <Ruler className="w-6 h-6 text-purple-600" />,
@@ -19,6 +20,7 @@ export default function RoleSelectorModal() {
   };
 
   const roleDescriptions: Record<UserRole, string> = {
+    SUPER_ADMIN: 'Super Administrateur Plateforme : gestion multi-tenants, facturation DZD, quotas et audits.',
     CHEF_CHANTIER: 'Crée des réserves terrain, gère les sous-traitants, contrôle les délais et la sécurité.',
     SOUS_TRAITANT: 'Reçoit ses réserves assignées, accepte, réalise les travaux et soumet la photo de levée.',
     MOE: 'Valide ou réouvre les réserves, émet des ordres de service (OS), accorde des dérogations.',
