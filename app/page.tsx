@@ -19,6 +19,8 @@ import {
   Sparkles,
   ChevronRight,
   HardHat,
+  Key,
+  Copy,
 } from 'lucide-react';
 
 export default function DashboardPage() {
@@ -213,14 +215,25 @@ export default function DashboardPage() {
             />
           </div>
 
-          {/* Nouveau Chantier Action */}
-          <Link
-            href="/chantiers/new"
-            className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nouveau Chantier</span>
-          </Link>
+          {/* Actions Chantiers : Rejoindre ou Créer */}
+          <div className="flex items-center gap-2">
+            <Link
+              href="/rejoindre"
+              className="h-11 px-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 active:scale-95 font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap"
+              title="Rejoindre un chantier avec un Code Unique d'invitation"
+            >
+              <Key className="w-4 h-4 text-emerald-600" />
+              <span>Rejoindre via Code</span>
+            </Link>
+
+            <Link
+              href="/chantiers/new"
+              className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nouveau Chantier</span>
+            </Link>
+          </div>
         </div>
 
         {/* Chips de filtres rapides */}
@@ -418,6 +431,15 @@ export default function DashboardPage() {
                       <span className="font-extrabold text-orange-600">
                         {chantier.activeObservationsCount} réserves à lever
                       </span>
+                    </div>
+
+                    {/* Code Unique Chantier & Accès */}
+                    <div className="flex items-center justify-between text-[11px] bg-orange-50/70 px-2.5 py-1.5 rounded-lg border border-orange-200/80 font-mono font-bold text-orange-950">
+                      <span className="flex items-center gap-1 text-[10px] text-orange-700">
+                        <Key className="w-3 h-3 text-primary" />
+                        Code Chantier :
+                      </span>
+                      <span className="font-black text-primary">{chantier.inviteCode || chantier.code}</span>
                     </div>
 
                     {/* Planning Début & Durée */}

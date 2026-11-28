@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles, Crown } from 'lucide-react';
+import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles, Crown, Key } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
@@ -77,6 +77,17 @@ export default function Navbar() {
           >
             <Crown className="w-3.5 h-3.5 text-amber-500" />
             <span>Super Admin</span>
+          </Link>
+
+          {/* Bouton Rejoindre Chantier via Code */}
+          <Link
+            href="/rejoindre"
+            className="flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-black hover:bg-emerald-600 hover:text-white transition-all shadow-xs"
+            title="Rejoindre un chantier avec un Code Unique ou Lien d'invitation"
+          >
+            <Key className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Rejoindre Chantier</span>
+            <span className="sm:hidden">Rejoindre</span>
           </Link>
         </div>
 
@@ -169,6 +180,16 @@ export default function Navbar() {
                 >
                   <Crown className="w-4 h-4 text-amber-500" />
                   <span>Console Super Admin (Multi-Tenants)</span>
+                </Link>
+
+                {/* Option Rejoindre Chantier */}
+                <Link
+                  href="/rejoindre"
+                  onClick={() => setIsUserMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                >
+                  <Key className="w-4 h-4 text-emerald-600" />
+                  <span>Rejoindre un Chantier (Code)</span>
                 </Link>
 
                 {/* Option 2: Changer de Rôle Démo */}

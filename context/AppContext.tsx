@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { UserProfile, Chantier, Observation } from '../types';
+import { UserProfile, Chantier, Observation, ChantierInvitation } from '../types';
 import { MOCK_USERS } from '../lib/mock-data';
 import {
   initializeStorage,
@@ -18,6 +18,12 @@ import {
   processOfflineSyncQueue,
   saveObservation as persistObservation,
   saveChantier as persistChantier,
+  findChantierByInviteCode,
+  findInvitationByTokenOrCode,
+  saveInvitation,
+  getStoredInvitations,
+  getRegisteredUsers,
+  registerNewUser,
 } from '../lib/storage';
 
 interface AppContextType {
@@ -39,6 +45,14 @@ interface AppContextType {
   refreshData: () => void;
   isRoleModalOpen: boolean;
   setIsRoleModalOpen: (open: boolean) => void;
+  joinChantierByCode: (code: string) => { success: boolean; chantier?: Chantier; message: string };
+  registerAndJoinChantier: (
+    userData: { name: string; email: string; phone: string; company: string; role: any; wilaya?: string },
+    code: string
+  ) => { success: boolean; chantier?: Chantier; user?: UserProfile; message: string };
+  sendChantierInvitation: (
+    data: Omit<ChantierInvitation, 'id' | 'createdAt' | 'status' | 'token'>
+  ) => ChantierInvitation;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -129,6 +143,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshData();
   };
 
+  const joinChantierByCode = (code: string): { success: boolean; chantier?: Chantier; message: string } => {
+    const target = findChantierByInviteCode(code);
+    if (!target) {
+      return { success: false, message: `Code d'identification "${code}" introuvable ou invalide.` };
+    }
+    switchChantier(target.id);
+    return { success: true, chantier: target, message: `✓ Vous avez rejoint le chantier ${target.name} !` };
+  };
+
+  const registerAndJoinChantier = (
+    userData: { name: string; email: string; phone: string; company: string; role: any; wilaya?: string },
+    code: string
+  ): { success: boolean; chantier?: Chantier; user?: UserProfile; message: string } => {
+    const target = findChantierByInviteCode(code);
+    if (!target) {
+      return { success: false, message: `Code chantier "${code}" introuvable.` };
+    }
+
+    const roleLabels: Record<string, string> = {
+      CHEF_CHANTIER: 'Chef de Chantier Principal',
+      MOE: 'Ingénieur Maître d’Œuvre (MOE)',
+      CTC_BET: 'Ingénieur Contrôleur CTC / HSE',
+      SOUS_TRAITANT: 'Sous-traitant de lot technique',
+      ADMIN: 'Direction de Projet / Entreprise',
+      SUPER_ADMIN: 'Super Administrateur Plateforme',
+    };
+
+    const newUser: UserProfile = {
+      id: `user-${Date.now()}`,
+      name: userData.name.trim(),
+      email: userData.email.trim(),
+      phone: userData.phone.trim() || '+213 550 00 00 00',
+      company: userData.company.trim() || 'Entreprise Partenaire',
+      role: userData.role || 'SOUS_TRAITANT',
+      roleLabel: roleLabels[userData.role] || 'Sous-traitant de lot',
+      wilaya: userData.wilaya || target.wilaya,
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80',
+    };
+
+    registerNewUser(newUser);
+    persistCurrentUser(newUser);
+    setCurrentUserState(newUser);
+    switchChantier(target.id);
+    refreshData();
+
+    return {
+      success: true,
+      chantier: target,
+      user: newUser,
+      message: `✓ Compte créé avec succès ! Bienvenue sur le chantier ${target.name}.`,
+    };
+  };
+
+  const sendChantierInvitation = (
+    data: Omit<ChantierInvitation, 'id' | 'createdAt' | 'status' | 'token'>
+  ): ChantierInvitation => {
+    const invitation: ChantierInvitation = {
+      ...data,
+      id: `inv-${Date.now()}`,
+      token: `tok_${Math.random().toString(36).substring(2, 10)}`,
+      createdAt: new Date().toISOString(),
+      status: 'EN_ATTENTE',
+    };
+    saveInvitation(invitation);
+    return invitation;
+  };
+
   const activeChantier = chantiers.find(c => c.id === activeChantierId) || chantiers[0];
   const activeChantierObservations = observations.filter(o => o.chantierId === activeChantierId);
 
@@ -137,7 +218,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         currentUser,
         switchUser,
-        allUsers: MOCK_USERS,
+        allUsers: getRegisteredUsers(),
         chantiers,
         activeChantier,
         switchChantier,
@@ -153,6 +234,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshData,
         isRoleModalOpen,
         setIsRoleModalOpen,
+        joinChantierByCode,
+        registerAndJoinChantier,
+        sendChantierInvitation,
       }}
     >
       {children}

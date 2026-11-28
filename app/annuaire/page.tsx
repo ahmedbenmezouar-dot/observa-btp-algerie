@@ -27,7 +27,12 @@ import {
   ClipboardPaste,
   FileText,
   MapPin,
+  Key,
+  Copy,
+  ExternalLink,
+  QrCode,
 } from 'lucide-react';
+import ChantierInviteModal from '../../components/ChantierInviteModal';
 
 export type InvitationStatus = 'ACTIF' | 'EN_ATTENTE' | 'NON_INVITE';
 
@@ -83,6 +88,15 @@ export default function AnnuairePage() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteChannel, setInviteChannel] = useState<'SMS' | 'EMAIL' | 'WHATSAPP'>('EMAIL');
   const [inviteSuccess, setInviteSuccess] = useState(false);
+
+  // Modale officielle d'invitation avec Code Unique, Email HTML BTP et QR Code
+  const [isOfficialInviteModalOpen, setIsOfficialInviteModalOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
   // Synchroniser le filtre avec le chantier actif
   useEffect(() => {
@@ -510,6 +524,15 @@ export default function AnnuairePage() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Bouton Invitation Officielle & Code Unique */}
+            <button
+              onClick={() => setIsOfficialInviteModalOpen(true)}
+              className="h-11 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-display font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+            >
+              <Mail className="w-4 h-4" />
+              <span>Invitation & Code Chantier</span>
+            </button>
+
             {/* Bouton Envoi Groupé */}
             <button
               onClick={() => handleOpenBulkModal('SELECT')}
@@ -538,6 +561,68 @@ export default function AnnuairePage() {
             </button>
           </div>
         </div>
+
+        {/* BANDEAU OFFICIEL : CODE UNIQUE & LIEN D'ACCÈS DU CHANTIER */}
+        {activeChantierObj && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-orange-50 via-white to-amber-50/50 border-2 border-orange-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-orange-600 text-white font-black text-[10px] uppercase tracking-wider">
+                  Code Unique Chantier
+                </span>
+                <span className="text-xs font-bold text-slate-800">
+                  {activeChantierObj.name} ({activeChantierObj.wilaya})
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Transmettez ce code unique ou le lien d’invitation pour que vos sous-traitants, BET ou CTC accèdent au chantier (avec ou sans compte préalable).
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-primary/40 font-mono font-black text-xs text-primary shadow-xs">
+                <Key className="w-3.5 h-3.5 text-primary" />
+                <span>{activeChantierObj.inviteCode || activeChantierObj.code}</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(activeChantierObj.inviteCode || activeChantierObj.code);
+                  showToast(`✓ Code ${activeChantierObj.inviteCode || activeChantierObj.code} copié !`);
+                }}
+                className="h-9 px-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 flex items-center gap-1 shadow-2xs"
+                title="Copier le code"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copier Code</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const url = `${window.location.origin}/rejoindre?code=${activeChantierObj.inviteCode || activeChantierObj.code}`;
+                  navigator.clipboard.writeText(url);
+                  showToast('✓ Lien direct d’invitation copié !');
+                }}
+                className="h-9 px-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 flex items-center gap-1 shadow-2xs"
+                title="Copier le lien direct vers /rejoindre"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                <span>Copier Lien</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsOfficialInviteModalOpen(true)}
+                className="h-9 px-3 bg-primary hover:bg-primary-hover text-white font-black text-xs rounded-xl flex items-center gap-1.5 shadow-sm active:scale-95"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Email & QR Code</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Sélecteur de Chantier : Permet de basculer d'un chantier à l'autre ou voir "Tous les chantiers" */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
@@ -1318,6 +1403,26 @@ export default function AnnuairePage() {
               </form>
             )}
           </div>
+        </div>
+      )}
+
+      {/* --- 6. NOUVELLE MODALE OFFICIELLE INVITATION & CODE UNIQUE CHANTIER --- */}
+      {activeChantierObj && (
+        <ChantierInviteModal
+          isOpen={isOfficialInviteModalOpen}
+          onClose={() => setIsOfficialInviteModalOpen(false)}
+          chantier={activeChantierObj}
+          onInviteSent={(inv) => {
+            showToast(`✓ Invitation transmise à ${inv.email} pour le chantier ${inv.chantierName} !`);
+          }}
+        />
+      )}
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 p-4 rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-2xl text-xs font-bold flex items-center gap-2.5 animate-fadeIn">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
         </div>
       )}
     </div>

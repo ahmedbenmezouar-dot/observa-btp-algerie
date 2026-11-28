@@ -1,4 +1,4 @@
-import { Chantier, Observation, UserProfile, OfflineQueueItem, ActionHistory, ObservationStatus } from '../types';
+import { Chantier, Observation, UserProfile, OfflineQueueItem, ActionHistory, ObservationStatus, ChantierInvitation } from '../types';
 import { MOCK_CHANTIERS, MOCK_OBSERVATIONS, MOCK_USERS } from './mock-data';
 
 const STORAGE_KEYS = {
@@ -8,6 +8,8 @@ const STORAGE_KEYS = {
   CURRENT_CHANTIER_ID: 'observa_current_chantier_id_v1',
   OFFLINE_QUEUE: 'observa_offline_queue_v1',
   SIMULATED_OFFLINE: 'observa_simulated_offline_v1',
+  INVITATIONS: 'observa_pending_invitations_v1',
+  REGISTERED_USERS: 'observa_registered_users_v1',
 };
 
 // Vérifie si on est dans l'environnement navigateur
@@ -39,7 +41,22 @@ export function getStoredChantiers(): Chantier[] {
   if (!isBrowser) return MOCK_CHANTIERS;
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.CHANTIERS);
-    return raw ? JSON.parse(raw) : MOCK_CHANTIERS;
+    let list: Chantier[] = raw ? JSON.parse(raw) : MOCK_CHANTIERS;
+    let needsUpdate = false;
+    list = list.map((c, i) => {
+      if (!c.inviteCode) {
+        needsUpdate = true;
+        const num = c.wilayaNumber || '16';
+        const suffix = String(i + 1).padStart(2, '0');
+        const prefix = c.wilaya?.slice(0, 3).toUpperCase() || 'DZ';
+        return { ...c, inviteCode: `OBS-${prefix}-${num}${suffix}` };
+      }
+      return c;
+    });
+    if (needsUpdate) {
+      localStorage.setItem(STORAGE_KEYS.CHANTIERS, JSON.stringify(list));
+    }
+    return list;
   } catch {
     return MOCK_CHANTIERS;
   }
@@ -55,6 +72,72 @@ export function saveChantier(chantier: Chantier): void {
     list.unshift(chantier);
   }
   localStorage.setItem(STORAGE_KEYS.CHANTIERS, JSON.stringify(list));
+}
+
+// Invitations Chantiers
+export function getStoredInvitations(): ChantierInvitation[] {
+  if (!isBrowser) return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.INVITATIONS);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveInvitation(invitation: ChantierInvitation): void {
+  if (!isBrowser) return;
+  const list = getStoredInvitations();
+  const filtered = list.filter(i => i.id !== invitation.id);
+  filtered.unshift(invitation);
+  localStorage.setItem(STORAGE_KEYS.INVITATIONS, JSON.stringify(filtered));
+}
+
+export function findChantierByInviteCode(code: string): Chantier | undefined {
+  const chantiers = getStoredChantiers();
+  const cleanCode = code.trim().toUpperCase();
+  return chantiers.find(c => 
+    (c.inviteCode && c.inviteCode.toUpperCase() === cleanCode) ||
+    c.code.toUpperCase() === cleanCode ||
+    c.id.toLowerCase() === cleanCode.toLowerCase()
+  );
+}
+
+export function findInvitationByTokenOrCode(tokenOrCode: string): ChantierInvitation | undefined {
+  const invitations = getStoredInvitations();
+  const clean = tokenOrCode.trim().toUpperCase();
+  return invitations.find(inv => 
+    inv.token === tokenOrCode || 
+    inv.inviteCode.toUpperCase() === clean ||
+    inv.id === tokenOrCode
+  );
+}
+
+// Utilisateurs Enregistrés
+export function getRegisteredUsers(): UserProfile[] {
+  if (!isBrowser) return MOCK_USERS;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.REGISTERED_USERS);
+    const custom: UserProfile[] = raw ? JSON.parse(raw) : [];
+    // Fusionner mock et utilisateurs enregistrés
+    const all = [...custom];
+    MOCK_USERS.forEach(mu => {
+      if (!all.find(u => u.id === mu.id || u.email.toLowerCase() === mu.email.toLowerCase())) {
+        all.push(mu);
+      }
+    });
+    return all;
+  } catch {
+    return MOCK_USERS;
+  }
+}
+
+export function registerNewUser(user: UserProfile): void {
+  if (!isBrowser) return;
+  const current = getRegisteredUsers();
+  const filtered = current.filter(u => u.id !== user.id && u.email.toLowerCase() !== user.email.toLowerCase());
+  filtered.unshift(user);
+  localStorage.setItem(STORAGE_KEYS.REGISTERED_USERS, JSON.stringify(filtered));
 }
 
 // Observations

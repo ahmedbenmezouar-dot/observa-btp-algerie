@@ -16,6 +16,7 @@ import {
   BarChart3,
   Sparkles,
   Crown,
+  Key,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
@@ -29,6 +30,7 @@ export default function DesktopSidebar() {
     { label: 'Journal des Observations', href: '/observations', icon: ClipboardList },
     { label: 'Statistiques & Performance', href: '/statistiques', icon: BarChart3 },
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
+    { label: 'Rejoindre via Code', href: '/rejoindre', icon: Key, badge: 'INVIT' },
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
     { label: 'Profil & Entreprise BTP', href: '/profil', icon: Users },
     { label: 'Super Admin (Console)', href: '/admin', icon: Crown, badge: 'ROOT' },

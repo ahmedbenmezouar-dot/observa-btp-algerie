@@ -81,6 +81,7 @@ export const MOCK_CHANTIERS: Chantier[] = [
   {
     id: 'ch-01-alger',
     code: 'CH-ALG-01',
+    inviteCode: 'OBS-ALG-1601',
     name: 'Promotion El Bahia - Bab Ezzouar',
     programmeType: 'PROMOTION_PRIVEE',
     wilaya: 'Alger',
@@ -146,6 +147,7 @@ export const MOCK_CHANTIERS: Chantier[] = [
   {
     id: 'ch-02-aadl',
     code: 'CH-ALG-02',
+    inviteCode: 'OBS-SDA-1602',
     name: '1500 Logements AADL - Sidi Abdellah',
     programmeType: 'AADL',
     wilaya: 'Alger',
@@ -200,6 +202,7 @@ export const MOCK_CHANTIERS: Chantier[] = [
   {
     id: 'ch-03-oran',
     code: 'CH-ORN-01',
+    inviteCode: 'OBS-ORN-3103',
     name: 'Résidence LPP Les Falaises - Canastel',
     programmeType: 'LPP',
     wilaya: 'Oran',

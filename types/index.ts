@@ -175,6 +175,29 @@ export interface Chantier {
   durationMonths?: number;
   estimatedEndDate?: string;
   coverImage?: string;
+  // Code d'Identification Unique Chantier pour adhésion & invitations
+  inviteCode?: string; // Ex: "OBS-ALG-1601"
+}
+
+export interface ChantierInvitation {
+  id: string;
+  chantierId: string;
+  chantierName: string;
+  chantierCode: string;
+  inviteCode: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  roleLabel: string;
+  companyName: string;
+  phone?: string;
+  assignedLotId?: string;
+  assignedLotName?: string;
+  inviterName: string;
+  inviterCompany: string;
+  createdAt: string;
+  status: 'EN_ATTENTE' | 'ACCEPTEE' | 'EXPIREE';
+  token: string;
 }
 
 export interface OfflineQueueItem {
