@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserProfile, SubscriptionInfo, SubscriptionPlanTier } from '../../types';
+import { setCurrentUser } from '../../lib/storage';
 import {
   User,
   CreditCard,
@@ -27,10 +28,13 @@ import {
   Plus,
   X,
   Briefcase,
+  Camera,
+  Upload,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 export default function ProfilAbonnementPage() {
-  const { currentUser, chantiers } = useApp();
+  const { currentUser, chantiers, refreshData } = useApp();
 
   const [activeTab, setActiveTab] = useState<'PROFIL' | 'ABONNEMENT' | 'FACTURES'>('PROFIL');
 
@@ -45,6 +49,40 @@ export default function ProfilAbonnementPage() {
   const [rc, setRc] = useState('16/00-0987654B19');
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // Photo de profil
+  const [userAvatar, setUserAvatar] = useState(currentUser.avatar);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [avatarSuccess, setAvatarSuccess] = useState(false);
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const newAvatarUrl = reader.result as string;
+      setUserAvatar(newAvatarUrl);
+      setCurrentUser({ ...currentUser, avatar: newAvatarUrl });
+      refreshData();
+      setAvatarSuccess(true);
+      setTimeout(() => {
+        setAvatarSuccess(false);
+        setShowAvatarModal(false);
+      }, 1200);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSelectPresetAvatar = (url: string) => {
+    setUserAvatar(url);
+    setCurrentUser({ ...currentUser, avatar: url });
+    refreshData();
+    setAvatarSuccess(true);
+    setTimeout(() => {
+      setAvatarSuccess(false);
+      setShowAvatarModal(false);
+    }, 1200);
+  };
+
   // Création & Gestion d'Entreprise BTP
   const [showCreateCompanyModal, setShowCreateCompanyModal] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
@@ -57,7 +95,18 @@ export default function ProfilAbonnementPage() {
   const [newCompanyPhone, setNewCompanyPhone] = useState('+213 ');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanyManager, setNewCompanyManager] = useState(currentUser.name);
+  const [newCompanyLogo, setNewCompanyLogo] = useState('');
   const [createCompanySuccess, setCreateCompanySuccess] = useState(false);
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setNewCompanyLogo(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleCreateCompany = (e: React.FormEvent) => {
     e.preventDefault();
@@ -249,15 +298,26 @@ export default function ProfilAbonnementPage() {
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-4">
-            <div className="relative">
+            <div
+              className="relative group cursor-pointer"
+              onClick={() => setShowAvatarModal(true)}
+              title="Cliquer pour modifier votre photo de profil"
+            >
               <img
-                src={currentUser.avatar}
-                alt={currentUser.name}
-                className="w-16 h-16 rounded-2xl object-cover ring-4 ring-primary/30 shadow-md"
+                src={userAvatar}
+                alt={name}
+                className="w-16 h-16 rounded-2xl object-cover ring-4 ring-primary/30 shadow-md group-hover:brightness-90 transition-all"
               />
-              <span className="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded bg-primary text-white text-[9px] font-black uppercase shadow-xs">
-                {currentUser.role}
-              </span>
+              <div className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white">
+                <Camera className="w-5 h-5" />
+              </div>
+              <button
+                type="button"
+                className="absolute -bottom-1 -right-1 p-1 bg-primary hover:bg-primary-hover text-white rounded-lg shadow-sm"
+                title="Modifier photo de profil"
+              >
+                <Camera className="w-3.5 h-3.5" />
+              </button>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -272,6 +332,14 @@ export default function ProfilAbonnementPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
                 {currentUser.roleLabel} • {company} ({wilaya})
               </p>
+              <button
+                type="button"
+                onClick={() => setShowAvatarModal(true)}
+                className="text-[11px] font-bold text-primary hover:underline mt-1 flex items-center gap-1"
+              >
+                <Camera className="w-3 h-3" />
+                <span>Modifier photo de profil</span>
+              </button>
             </div>
           </div>
 
@@ -300,18 +368,18 @@ export default function ProfilAbonnementPage() {
           </div>
         </div>
 
-        {/* 2. Onglets de Navigation : Profil vs Abonnement vs Facturation */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+        {/* 2. Onglets de Navigation : Simplifiés & Épurés */}
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-px overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('PROFIL')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 ${
+            className={`pb-2.5 px-3.5 text-xs font-bold transition-all relative flex items-center gap-2 shrink-0 ${
               activeTab === 'PROFIL'
                 ? 'text-primary'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
             }`}
           >
             <User className="w-4 h-4" />
-            <span>Informations Entreprise & Profil</span>
+            <span>Profil & Entreprise</span>
             {activeTab === 'PROFIL' && (
               <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
             )}
@@ -319,14 +387,14 @@ export default function ProfilAbonnementPage() {
 
           <button
             onClick={() => setActiveTab('ABONNEMENT')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 ${
+            className={`pb-2.5 px-3.5 text-xs font-bold transition-all relative flex items-center gap-2 shrink-0 ${
               activeTab === 'ABONNEMENT'
                 ? 'text-primary'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
             }`}
           >
             <CreditCard className="w-4 h-4" />
-            <span>Gestion de l'Abonnement</span>
+            <span>Abonnement</span>
             <span className="px-1.5 py-0.2 rounded-full bg-orange-100 dark:bg-orange-950 text-primary text-[9px] font-black">
               Actif
             </span>
@@ -337,17 +405,14 @@ export default function ProfilAbonnementPage() {
 
           <button
             onClick={() => setActiveTab('FACTURES')}
-            className={`pb-3 px-3 text-xs font-bold transition-all relative flex items-center gap-2 ${
+            className={`pb-2.5 px-3.5 text-xs font-bold transition-all relative flex items-center gap-2 shrink-0 ${
               activeTab === 'FACTURES'
                 ? 'text-primary'
                 : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Factures & Reçus CIB / DZD</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-black">
-              {subscription.invoices.length}
-            </span>
+            <span>Factures ({subscription.invoices.length})</span>
             {activeTab === 'FACTURES' && (
               <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary" />
             )}
@@ -851,7 +916,43 @@ export default function ProfilAbonnementPage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleCreateCompany} className="space-y-3.5 text-xs">
+              <form onSubmit={handleCreateCompany} className="space-y-3 text-xs">
+                {/* 1. Logo de l'Entreprise */}
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0 shadow-xs">
+                    {newCompanyLogo ? (
+                      <img src={newCompanyLogo} alt="Logo" className="w-full h-full object-contain p-1" />
+                    ) : (
+                      <Building2 className="w-6 h-6 text-primary" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      Logo Officiel de l'Entreprise
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Affiché sur les PV, fiches de réserves et rapports PDF
+                    </div>
+                    <div className="flex items-center gap-2 mt-1.5">
+                      <label className="h-7 px-2.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-[10px] font-black inline-flex items-center gap-1 cursor-pointer transition-colors shadow-xs">
+                        <Upload className="w-3 h-3" />
+                        <span>{newCompanyLogo ? 'Changer logo' : 'Ajouter le logo'}</span>
+                        <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+                      </label>
+                      {newCompanyLogo && (
+                        <button
+                          type="button"
+                          onClick={() => setNewCompanyLogo('')}
+                          className="h-7 px-2 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] font-bold"
+                        >
+                          Effacer
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Forme & Nom de l'entreprise */}
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-1">
                     <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
@@ -860,7 +961,7 @@ export default function ProfilAbonnementPage() {
                     <select
                       value={newCompanyForme}
                       onChange={(e) => setNewCompanyForme(e.target.value)}
-                      className="w-full h-11 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                      className="w-full h-10 px-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
                     >
                       <option value="SARL">SARL</option>
                       <option value="EURL">EURL</option>
@@ -880,11 +981,12 @@ export default function ProfilAbonnementPage() {
                       placeholder="Ex: BTP El Moustakbal, Bat-Protect..."
                       value={newCompanyName}
                       onChange={(e) => setNewCompanyName(e.target.value)}
-                      className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
                     />
                   </div>
                 </div>
 
+                {/* 3. Activité / Corps d'état */}
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     Activité Principale / Corps d'État
@@ -892,7 +994,7 @@ export default function ProfilAbonnementPage() {
                   <select
                     value={newCompanyActivity}
                     onChange={(e) => setNewCompanyActivity(e.target.value)}
-                    className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
                   >
                     <option value="Entreprise Générale BTP & Travaux Publics">🏢 Entreprise Générale BTP & Travaux Publics</option>
                     <option value="Gros Œuvre, Fondations & Béton Armé">🧱 Gros Œuvre, Fondations & Béton Armé</option>
@@ -905,7 +1007,38 @@ export default function ProfilAbonnementPage() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                {/* 4. Nom du gérant & Email professionnel de l'entreprise */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Nom du Gérant / Représentant *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: Mourad Brahimi"
+                      value={newCompanyManager}
+                      onChange={(e) => setNewCompanyManager(e.target.value)}
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Email de l'Entreprise *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="contact@elmoustakbal-btp.dz"
+                      value={newCompanyEmail}
+                      onChange={(e) => setNewCompanyEmail(e.target.value)}
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                    />
+                  </div>
+                </div>
+
+                {/* 5. Wilaya & Téléphone */}
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                       Wilaya d'implantation
@@ -931,7 +1064,8 @@ export default function ProfilAbonnementPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                {/* 6. RC & NIF */}
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                       Registre de Commerce (RC)
@@ -958,6 +1092,7 @@ export default function ProfilAbonnementPage() {
                   </div>
                 </div>
 
+                {/* 7. Adresse du Siège */}
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     Adresse du Siège Social
@@ -987,6 +1122,137 @@ export default function ProfilAbonnementPage() {
                   </button>
                 </div>
               </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Modifier Photo de Profil */}
+      {showAvatarModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-8 animate-fadeIn">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-950 text-primary flex items-center justify-center font-bold">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+                    Modifier ma Photo de Profil
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Téléversez votre photo ou choisissez un avatar BTP
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAvatarModal(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {avatarSuccess ? (
+              <div className="p-6 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-2xl text-center space-y-2 text-xs font-bold">
+                <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                <div className="text-sm font-extrabold">Photo de profil mise à jour !</div>
+              </div>
+            ) : (
+              <div className="space-y-4 text-xs">
+                {/* Aperçu Actuel */}
+                <div className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700">
+                  <img
+                    src={userAvatar}
+                    alt="Aperçu"
+                    className="w-16 h-16 rounded-2xl object-cover ring-2 ring-primary/40 shadow-sm"
+                  />
+                  <div>
+                    <div className="font-extrabold text-sm text-slate-900 dark:text-white">{name}</div>
+                    <div className="text-xs text-primary font-bold">{currentUser.roleLabel}</div>
+                    <label className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-xs">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Téléverser depuis mon appareil</span>
+                      <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                    </label>
+                  </div>
+                </div>
+
+                {/* Galerie d'Avatars Professionnels BTP Algérie */}
+                <div className="space-y-2">
+                  <div className="font-extrabold text-xs text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Ou choisir un avatar métier :
+                  </div>
+                  <div className="grid grid-cols-4 gap-2.5">
+                    {[
+                      {
+                        label: 'Chef de Chantier',
+                        url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Sous-Traitant',
+                        url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Ingénieure MOE',
+                        url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Ingénieur CTC',
+                        url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Directeur Projet',
+                        url: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Conducteur Travaux',
+                        url: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Responsable HSE',
+                        url: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80',
+                      },
+                      {
+                        label: 'Architecte BET',
+                        url: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&q=80',
+                      },
+                    ].map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectPresetAvatar(item.url)}
+                        className={`group p-1 rounded-xl border-2 transition-all flex flex-col items-center gap-1 ${
+                          userAvatar === item.url
+                            ? 'border-primary bg-orange-50 dark:bg-orange-950/40'
+                            : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                        }`}
+                        title={item.label}
+                      >
+                        <img
+                          src={item.url}
+                          alt={item.label}
+                          className="w-12 h-12 rounded-lg object-cover"
+                        />
+                        <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400 truncate max-w-full">
+                          {item.label}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAvatarModal(false)}
+                    className="w-full h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
+                  >
+                    Fermer
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>
