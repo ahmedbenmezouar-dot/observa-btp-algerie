@@ -1,6 +1,7 @@
 -- ==============================================================================
--- OBSERVA BTP ALGÉRIE • SCHÉMA OFFICIEL SUPABASE POSTGRESQL
+-- OBSERVA BTP ALGÉRIE • SCHÉMA OFFICIEL NEON (POSTGRESQL SERVERLESS)
 -- Plateforme SaaS de Suivi de Chantier & Levée de Réserves Conforme CTC Algérie
+-- Compatible 100% Neon.tech (Console SQL Editor)
 -- ==============================================================================
 
 -- 1. EXTENSIONS
@@ -83,7 +84,7 @@ EXCEPTION
 END $$;
 
 -- ==============================================================================
--- 3. TABLES PRINCIPALES
+-- 3. TABLES PRINCIPALES (NEON POSTGRESQL)
 -- ==============================================================================
 
 -- A. ORGANISATIONS (Tenants Multi-Entreprises)
@@ -115,7 +116,6 @@ CREATE TABLE IF NOT EXISTS organisations (
 -- B. UTILISATEURS / PROFILS (Profiles)
 CREATE TABLE IF NOT EXISTS profiles (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
   organisation_id UUID REFERENCES organisations(id) ON DELETE SET NULL,
   name VARCHAR(255) NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- C. CHANTIERS (Projets de construction)
+-- C. CHANTIERS (Projets BTP avec Code Unique d'Invitation)
 CREATE TABLE IF NOT EXISTS chantiers (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   organisation_id UUID REFERENCES organisations(id) ON DELETE SET NULL,
@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS journal_entries (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   chantier_id UUID NOT NULL REFERENCES chantiers(id) ON DELETE CASCADE,
   date DATE NOT NULL,
-  weather VARCHAR(50) NOT NULL DEFAULT 'ENSOLEILLE', -- ENSOLEILLE, PLUIE, VENTEUX, CHALEUR_EXTREME
+  weather VARCHAR(50) NOT NULL DEFAULT 'ENSOLEILLE',
   temperature VARCHAR(20) DEFAULT '24°C',
   workforce_count INT NOT NULL DEFAULT 0,
   active_lots_count INT NOT NULL DEFAULT 0,
@@ -308,7 +308,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 
 -- ==============================================================================
--- 4. INDEX DE PERFORMANCE
+-- 4. INDEX DE RECHERCHE RAPIDE NEON
 -- ==============================================================================
 CREATE INDEX IF NOT EXISTS idx_chantiers_invite_code ON chantiers(invite_code);
 CREATE INDEX IF NOT EXISTS idx_chantiers_wilaya ON chantiers(wilaya_number);
@@ -320,31 +320,3 @@ CREATE INDEX IF NOT EXISTS idx_invitations_invite_code ON chantier_invitations(i
 CREATE INDEX IF NOT EXISTS idx_lots_chantier ON lots(chantier_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_org ON profiles(organisation_id);
-
--- ==============================================================================
--- 5. ROW LEVEL SECURITY (RLS) & POLITIQUES DE PROTECTION
--- ==============================================================================
-ALTER TABLE organisations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chantiers ENABLE ROW LEVEL SECURITY;
-ALTER TABLE lots ENABLE ROW LEVEL SECURITY;
-ALTER TABLE observations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE observation_photos ENABLE ROW LEVEL SECURITY;
-ALTER TABLE observation_actions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE journal_entries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chantier_invitations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
-ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
-
--- Politiques Permissives de Lecture Publique / Authentifiée pour le Chantier
-CREATE POLICY "Accès public aux chantiers par code" ON chantiers FOR SELECT USING (true);
-CREATE POLICY "Accès public aux profils" ON profiles FOR SELECT USING (true);
-CREATE POLICY "Accès aux observations du chantier" ON observations FOR ALL USING (true);
-CREATE POLICY "Accès aux photos d'observations" ON observation_photos FOR ALL USING (true);
-CREATE POLICY "Accès aux actions d'observations" ON observation_actions FOR ALL USING (true);
-CREATE POLICY "Accès aux lots du chantier" ON lots FOR ALL USING (true);
-CREATE POLICY "Accès aux invitations" ON chantier_invitations FOR ALL USING (true);
-CREATE POLICY "Accès aux entrées de journal" ON journal_entries FOR ALL USING (true);
-CREATE POLICY "Accès organisations" ON organisations FOR ALL USING (true);
-CREATE POLICY "Accès factures" ON invoices FOR ALL USING (true);
-CREATE POLICY "Accès audit" ON audit_logs FOR ALL USING (true);

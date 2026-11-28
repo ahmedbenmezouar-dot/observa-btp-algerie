@@ -1,6 +1,6 @@
 -- ==============================================================================
--- OBSERVA BTP ALGÉRIE • SEED DATA INITIAL POUR SUPABASE
--- Données de référence conformes aux chantiers en Algérie (Wilayas 16, 31, 25)
+-- OBSERVA BTP ALGÉRIE • DONNÉES DE DÉPART POUR NEON POSTGRESQL
+-- Insertion des entreprises, chantiers modèles et factures BTP Algérie
 -- ==============================================================================
 
 -- 1. ORGANISATIONS (Tenants)
@@ -31,7 +31,7 @@ VALUES
   ('c3333333-3333-3333-3333-333333333333', 'a3333333-3333-3333-3333-333333333333', 'CH-ORN-01', 'OBS-ORN-3103', 'Résidence LPP Les Falaises - Canastel', 'LPP', 'Oran', '31', 'Oran Est (Canastel)', 'ENPI Région Ouest', 'Cabinet d’Architecture Méditerranée Oran', 'CTC Ouest - Agence Principale Oran', 'BET Ouest Structures', 'Slimane Benaissa', 32, 'ACTIF', 6, 1, '2024-06-10', 20)
 ON CONFLICT (id) DO NOTHING;
 
--- 4. LOTS TECHNIQUES POUR LE CHANTIER 1
+-- 4. LOTS TECHNIQUES
 INSERT INTO lots (id, chantier_id, code, name, company_name, manager_name, manager_phone, color, total_observations, open_observations)
 VALUES
   ('l1111111-1111-1111-1111-111111111111', 'c1111111-1111-1111-1111-111111111111', '01', 'Gros Œuvre & Béton Armé', 'SARL BTP El Moustakbal', 'Karim Mansouri', '+213 661 88 99 00', '#F97316', 14, 4),
@@ -40,7 +40,7 @@ VALUES
   ('l4444444-4444-4444-4444-444444444444', 'c1111111-1111-1111-1111-111111111111', '04', 'Étanchéité & Isolation Terrasses', 'EURL Bat-Protect DZ', 'Samir Larbi', '+213 771 99 00 11', '#7C3AED', 3, 1)
 ON CONFLICT (id) DO NOTHING;
 
--- 5. FACTURES INITIALES
+-- 5. FACTURES INITIALES (DZD)
 INSERT INTO invoices (id, organisation_id, numero, organisation_nom, periode, montant_ht, tva_19, montant_ttc, date_emission, date_echeance, mode_reglement, statut)
 VALUES
   ('i1111111-1111-1111-1111-111111111111', 'a1111111-1111-1111-1111-111111111111', 'FACT-2026/11-089', 'SARL Promotion Immobilière Les Oliviers', 'Abonnement Annuel Corporate BTP & VEFA 2026/2027', 250000.00, 47500.00, 297500.00, '2026-11-01', '2026-11-30', 'VIREMENT_BEA', 'PAYEE'),

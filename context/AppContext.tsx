@@ -3,14 +3,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { UserProfile, Chantier, Observation, ChantierInvitation } from '../types';
 import { MOCK_USERS } from '../lib/mock-data';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isNeonConfigured } from '../lib/neon';
 import {
-  fetchChantiers as fetchSupabaseChantiers,
-  fetchObservations as fetchSupabaseObservations,
-  syncChantierToSupabase,
-  syncObservationToSupabase,
-  syncInvitationToSupabase,
-} from '../lib/supabase-service';
+  fetchChantiers as fetchNeonChantiers,
+  fetchObservations as fetchNeonObservations,
+  syncChantierToNeon,
+  syncObservationToNeon,
+  syncInvitationToNeon,
+} from '../lib/neon-service';
 import {
   initializeStorage,
   getStoredChantiers,
@@ -88,19 +88,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setPendingSyncCount(queue.length);
     setIsOffline(isDeviceOffline());
 
-    // Si Supabase est configuré et qu'on est en ligne, rafraîchir en tâche de fond
-    if (isSupabaseConfigured() && !isDeviceOffline()) {
-      fetchSupabaseChantiers().then(remoteChantiers => {
+    // Si Neon PostgreSQL est configuré et qu'on est en ligne, rafraîchir en tâche de fond
+    if (isNeonConfigured() && !isDeviceOffline()) {
+      fetchNeonChantiers().then(remoteChantiers => {
         if (remoteChantiers && remoteChantiers.length > 0) {
           setChantiers(remoteChantiers);
         }
-      }).catch(err => console.warn('Supabase sync chantiers:', err));
+      }).catch(err => console.warn('Neon sync chantiers:', err));
 
-      fetchSupabaseObservations().then(remoteObservations => {
+      fetchNeonObservations().then(remoteObservations => {
         if (remoteObservations && remoteObservations.length > 0) {
           setObservations(remoteObservations);
         }
-      }).catch(err => console.warn('Supabase sync observations:', err));
+      }).catch(err => console.warn('Neon sync observations:', err));
     }
   };
 
@@ -152,20 +152,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addObservation = (obs: Observation) => {
     persistObservation(obs);
-    syncObservationToSupabase(obs).catch(err => console.warn('Supabase sync obs error:', err));
+    syncObservationToNeon(obs).catch(err => console.warn('Neon sync obs error:', err));
     refreshData();
   };
 
   const updateObservation = (obs: Observation) => {
     persistObservation(obs);
-    syncObservationToSupabase(obs).catch(err => console.warn('Supabase sync obs error:', err));
+    syncObservationToNeon(obs).catch(err => console.warn('Neon sync obs error:', err));
     refreshData();
   };
 
   const addChantier = (chantier: Chantier) => {
     persistChantier(chantier);
     persistActiveChantierId(chantier.id);
-    syncChantierToSupabase(chantier).catch(err => console.warn('Supabase sync chantier error:', err));
+    syncChantierToNeon(chantier).catch(err => console.warn('Neon sync chantier error:', err));
     refreshData();
   };
 
