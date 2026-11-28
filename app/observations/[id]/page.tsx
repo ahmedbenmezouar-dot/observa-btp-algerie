@@ -35,7 +35,14 @@ import {
   ArrowRight,
   RefreshCw,
   UserCheck,
+  Share2,
 } from 'lucide-react';
+
+const WhatsAppIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+    <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/>
+  </svg>
+);
 
 export default function ObservationDetailPage() {
   const params = useParams();
@@ -102,6 +109,53 @@ export default function ObservationDetailPage() {
     updateObservation(updated);
     setReminderSent(true);
     setTimeout(() => setReminderSent(false), 2500);
+  };
+
+  // Générateur de lien WhatsApp BTP
+  const getWhatsAppUrl = (type: 'STANDARD' | 'RELANCE' | 'OS' | 'PV' = 'STANDARD') => {
+    if (!observation) return '#';
+    let phone = observation.assignedPhone || '';
+    let cleaned = phone.replace(/[\s\+\-\.]/g, '');
+    if (cleaned.startsWith('0')) {
+      cleaned = '213' + cleaned.substring(1);
+    } else if (!cleaned.startsWith('213') && cleaned.length === 9) {
+      cleaned = '213' + cleaned;
+    }
+
+    let intro = '';
+    if (type === 'RELANCE') {
+      intro = `🚨 *RELANCE FORMELLE D'URGENCE CHANTIER*\n⚠️ *Merci de traiter cette réserve sans délai !*\n\n`;
+    } else if (type === 'OS') {
+      intro = `🛑 *ORDRE DE SERVICE EXÉCUTOIRE (OS)*\n⚖️ *Mise en demeure avec astreinte et pénalités de retard*\n\n`;
+    } else if (type === 'PV') {
+      intro = `✅ *PROCÈS-VERBAL DE LEVÉE DE RÉSERVE VALIDÉ*\n🏆 *Travaux certifiés conformes par la Maîtrise d’Œuvre (MOE) & CTC*\n\n`;
+    } else {
+      intro = `🏗️ *NOTIFICATION DE RÉSERVE CHANTIER BTP*\n\n`;
+    }
+
+    const currentUrl = typeof window !== 'undefined' ? window.location.href : `http://localhost:3005/observations/${observation.id}`;
+
+    const message = `${intro}*Chantier :* ${activeChantier?.name || 'Chantier BTP Algérie'}
+*Référence :* #${observation.code}
+*Corps d'État :* ${observation.lotCode} - ${observation.lotName}
+*Entreprise :* ${observation.assignedLotCompany}
+*Responsable :* ${observation.assignedContactName} (${observation.assignedPhone})
+*Localisation :* ${observation.location.bloc} • ${observation.location.etage} • ${observation.location.zone} ${observation.location.repere ? `(${observation.location.repere})` : ''}
+*Gravité :* ${observation.severity}
+*Statut :* ${observation.status}
+*Délai contractuel :* ${observation.deadlineDate || 'Sous 48h'}
+
+*Intitulé :*
+${observation.title}
+
+*Instructions techniques :*
+${observation.description}
+
+*Émis par :* ${observation.createdByName} (${observation.createdByCompany})
+🔗 *Accès direct à la fiche & levée photo :*
+${currentUrl}`;
+
+    return `https://wa.me/${cleaned}?text=${encodeURIComponent(message)}`;
   };
 
   // Photo de levée
@@ -341,6 +395,18 @@ export default function ObservationDetailPage() {
         </button>
 
         <div className="flex items-center gap-2">
+          {/* BOUTON WHATSAPP */}
+          <a
+            href={getWhatsAppUrl('STANDARD')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-xs font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-2 rounded-xl shadow-xs transition-all"
+            title="Notifier le sous-traitant sur WhatsApp"
+          >
+            <WhatsAppIcon className="w-4 h-4 text-emerald-700" />
+            <span>Envoyer WhatsApp</span>
+          </a>
+
           <button
             onClick={() => setIsRoleModalOpen(true)}
             className="text-[11px] font-bold text-primary bg-orange-50 border border-orange-200 px-2.5 py-1.5 rounded-lg"
@@ -432,12 +498,23 @@ export default function ObservationDetailPage() {
               Contact : {observation.assignedContactName} ({observation.assignedPhone})
             </div>
           </div>
-          <a
-            href={`tel:${observation.assignedPhone}`}
-            className="h-10 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
-          >
-            Appeler
-          </a>
+          <div className="flex items-center gap-2">
+            <a
+              href={`tel:${observation.assignedPhone}`}
+              className="h-10 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            >
+              Appeler
+            </a>
+            <a
+              href={getWhatsAppUrl('STANDARD')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-10 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            >
+              <WhatsAppIcon className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </a>
+          </div>
         </div>
 
         {/* Descriptif technique */}
@@ -829,7 +906,7 @@ export default function ObservationDetailPage() {
             <p className="text-xs text-slate-300">
               L’observation a été notifiée au sous-traitant. En tant que MOE, vous pouvez émettre un rappel ou imposer un ordre de service immédiat :
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 onClick={handleMoeSendReminder}
                 disabled={reminderSent}
@@ -838,12 +915,28 @@ export default function ObservationDetailPage() {
                 <div>
                   <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
                     <Bell className="w-4 h-4 text-amber-400" />
-                    <span>Envoyer Relance d'Urgence</span>
+                    <span>Relance d'Urgence</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Notification instantanée au sous-traitant</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Notification instantanée</div>
                 </div>
                 {reminderSent && <span className="text-[10px] font-bold text-emerald-400">Envoyé !</span>}
               </button>
+
+              <a
+                href={getWhatsAppUrl('RELANCE')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/40 text-left transition-all flex items-center justify-between group"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <WhatsAppIcon className="w-4 h-4 text-emerald-400" />
+                    <span>Relance WhatsApp</span>
+                  </div>
+                  <div className="text-[10px] text-emerald-300 mt-0.5">Message direct au sous-traitant</div>
+                </div>
+                <span className="text-[10px] font-extrabold text-emerald-400 group-hover:translate-x-0.5 transition-transform">Ouvrir ➔</span>
+              </a>
 
               <button
                 onClick={() => {
@@ -855,9 +948,9 @@ export default function ObservationDetailPage() {
                 <div>
                   <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-orange-400" />
-                    <span>Émettre un Ordre de Service (OS)</span>
+                    <span>Émettre un OS</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Injonction officielle sous astreinte</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Injonction sous astreinte</div>
                 </div>
               </button>
             </div>
@@ -870,7 +963,7 @@ export default function ObservationDetailPage() {
             <p className="text-xs text-slate-300">
               Le sous-traitant a pris en charge la reprise. Suivez l’avancement ou relancez en cas de retard sur le délai imparti :
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 onClick={handleMoeSendReminder}
                 disabled={reminderSent}
@@ -879,12 +972,28 @@ export default function ObservationDetailPage() {
                 <div>
                   <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
                     <Bell className="w-4 h-4 text-amber-400" />
-                    <span>Relance Délai de Levée</span>
+                    <span>Relance Délai</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Rappel de l’échéance contractuelle</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Rappel échéance</div>
                 </div>
                 {reminderSent && <span className="text-[10px] font-bold text-emerald-400">Envoyé !</span>}
               </button>
+
+              <a
+                href={getWhatsAppUrl('RELANCE')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/40 text-left transition-all flex items-center justify-between group"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <WhatsAppIcon className="w-4 h-4 text-emerald-400" />
+                    <span>Relance WhatsApp</span>
+                  </div>
+                  <div className="text-[10px] text-emerald-300 mt-0.5">Rappel direct sur mobile</div>
+                </div>
+                <span className="text-[10px] font-extrabold text-emerald-400 group-hover:translate-x-0.5 transition-transform">Ouvrir ➔</span>
+              </a>
 
               <button
                 onClick={() => {
@@ -898,7 +1007,7 @@ export default function ObservationDetailPage() {
                     <FileText className="w-4 h-4 text-orange-400" />
                     <span>Mettre en Demeure (OS)</span>
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Formaliser au journal de chantier</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Formaliser au journal</div>
                 </div>
               </button>
             </div>
@@ -1019,13 +1128,24 @@ export default function ObservationDetailPage() {
               <p className="font-extrabold text-white">Procès-Verbal de Levée Disponible</p>
               <p className="text-[11px] text-emerald-300">Ce constat fait foi pour la réception provisoire et le décompte général définitif (DGD).</p>
             </div>
-            <button
-              onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold text-xs flex items-center gap-2 shadow-sm hover:bg-slate-100 transition-all shrink-0"
-            >
-              <Printer className="w-4 h-4 text-slate-700" />
-              <span>Imprimer le PV de Levée</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <a
+                href={getWhatsAppUrl('PV')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm transition-all shrink-0"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+                <span>Partager PV WhatsApp</span>
+              </a>
+              <button
+                onClick={() => window.print()}
+                className="px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold text-xs flex items-center gap-2 shadow-sm hover:bg-slate-100 transition-all shrink-0"
+              >
+                <Printer className="w-4 h-4 text-slate-700" />
+                <span>Imprimer le PV</span>
+              </button>
+            </div>
           </div>
         )}
 
