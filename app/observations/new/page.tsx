@@ -62,6 +62,35 @@ function NewObservationContent() {
     }
   }, [targetChantier?.id]);
 
+  // Mode spécial Promotion Immobilière
+  const isChantierPromotion = targetChantier?.programmeType === 'PROMOTION_PRIVEE';
+  const [selectedAppartement, setSelectedAppartement] = useState<string>('');
+  const [selectedZonePromotion, setSelectedZonePromotion] = useState<string>('LOGEMENT'); // 'LOGEMENT' | 'PARTIES_COMMUNES' | 'EXTERIEUR'
+
+  // Liste des appartements connus (chargés depuis le localStorage ou déduits)
+  const [availableLogements, setAvailableLogements] = useState<{ numero: string; bloc: string; etage: number; type: string }[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('observa_promotion_logements');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setAvailableLogements(parsed.map((l: any) => ({
+              numero: l.numero,
+              bloc: l.bloc,
+              etage: l.etage,
+              type: l.type,
+            })));
+          }
+        } catch {
+          // Ignorer
+        }
+      }
+    }
+  }, []);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [bloc, setBloc] = useState('Bâtiment B');
@@ -650,61 +679,272 @@ function NewObservationContent() {
 
         {/* 5. Localisation, Titre & ATTACHEMENT DU PLAN PDF */}
         <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
-          <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-primary" />
-            <span>4. Localisation, Plan PDF & Descriptif</span>
-          </span>
-
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Bâtiment / Bloc
-              </label>
-              <input
-                type="text"
-                value={bloc}
-                onChange={(e) => setBloc(e.target.value)}
-                placeholder="Ex: Bâtiment B"
-                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Étage / Niveau
-              </label>
-              <input
-                type="text"
-                value={etage}
-                onChange={(e) => setEtage(e.target.value)}
-                placeholder="Ex: R+2, Sous-sol"
-                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Zone / Pièce
-              </label>
-              <input
-                type="text"
-                value={zone}
-                onChange={(e) => setZone(e.target.value)}
-                placeholder="Ex: Voile V12, Cage escalier"
-                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
-              />
-            </div>
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Repère Plan / Axe
-              </label>
-              <input
-                type="text"
-                value={repere}
-                onChange={(e) => setRepere(e.target.value)}
-                placeholder="Ex: Axe 4-C / Poteau P8"
-                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
-              />
-            </div>
+          <div className="flex items-center justify-between">
+            <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-primary" />
+              <span>4. Localisation, Plan PDF & Descriptif</span>
+            </span>
+            {isChantierPromotion && (
+              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[10px] uppercase">
+                Mode Promotion Immobilière
+              </span>
+            )}
           </div>
+
+          {/* SÉLECTEUR SPÉCIAL POUR LES CHANTIERS DE PROMOTION IMMOBILIÈRE */}
+          {isChantierPromotion ? (
+            <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-xl space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                  Type d'emplacement dans la Résidence :
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedZonePromotion('LOGEMENT');
+                      setZone('Séjour / Logement');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                      selectedZonePromotion === 'LOGEMENT'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                    }`}
+                  >
+                    🏢 Appartement (Logement)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedZonePromotion('PARTIES_COMMUNES');
+                      setSelectedAppartement('');
+                      setZone('Hall / Cage d’escalier');
+                      setRepere('Parties Communes');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                      selectedZonePromotion === 'PARTIES_COMMUNES'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                    }`}
+                  >
+                    🚶 Parties Communes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedZonePromotion('EXTERIEUR');
+                      setSelectedAppartement('');
+                      setZone('Façades / Aménagements Extérieurs');
+                      setRepere('Extérieur / Voirie');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                      selectedZonePromotion === 'EXTERIEUR'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                    }`}
+                  >
+                    🌳 Extérieurs & Voirie
+                  </button>
+                </div>
+              </div>
+
+              {selectedZonePromotion === 'LOGEMENT' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+                  <div className="sm:col-span-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Choisir l'Appartement Référencé *
+                    </label>
+                    <select
+                      value={selectedAppartement}
+                      onChange={(e) => {
+                        const num = e.target.value;
+                        setSelectedAppartement(num);
+                        const found = availableLogements.find((l) => l.numero === num);
+                        if (found) {
+                          setBloc(found.bloc);
+                          setEtage(`Étage ${found.etage}`);
+                          setRepere(`Appt ${found.numero} (${found.type})`);
+                        }
+                      }}
+                      className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg text-slate-900 dark:text-white font-bold focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">-- Sélectionner l'Appt --</option>
+                      {availableLogements.length > 0 ? (
+                        availableLogements.map((log) => (
+                          <option key={log.numero} value={log.numero}>
+                            {log.numero} • {log.bloc} (Étage {log.etage} • {log.type})
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <option value="A101">A101 • Bloc A (Étage 1 • F3)</option>
+                          <option value="A102">A102 • Bloc A (Étage 1 • F4)</option>
+                          <option value="A201">A201 • Bloc A (Étage 2 • F4)</option>
+                          <option value="B101">B101 • Bloc B (Étage 1 • F3)</option>
+                          <option value="B201">B201 • Bloc B (Étage 2 • F4)</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Pièce concernée
+                    </label>
+                    <select
+                      value={zone}
+                      onChange={(e) => setZone(e.target.value)}
+                      className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                    >
+                      <option value="Hall d'Entrée">Hall d'Entrée</option>
+                      <option value="Salon / Séjour">Salon / Séjour</option>
+                      <option value="Cuisine & Séchoir">Cuisine & Séchoir</option>
+                      <option value="Chambre Principale">Chambre Principale</option>
+                      <option value="Chambre 2">Chambre 2</option>
+                      <option value="Salle de Bain">Salle de Bain</option>
+                      <option value="Sanitaires / WC">Sanitaires / WC</option>
+                      <option value="Balcon / Terrasse">Balcon / Terrasse</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Bâtiment & Étage (Auto)
+                    </label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${bloc || 'Bloc A'} • ${etage || 'Étage 1'}`}
+                      className="w-full h-10 px-3 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 font-bold"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedZonePromotion === 'PARTIES_COMMUNES' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Équipement / Zone
+                    </label>
+                    <select
+                      value={zone}
+                      onChange={(e) => setZone(e.target.value)}
+                      className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 rounded-lg font-semibold"
+                    >
+                      <option value="Hall d'Accueil Principal">Hall d'Accueil Principal</option>
+                      <option value="Cage d'Escalier & Paliers">Cage d'Escalier & Paliers</option>
+                      <option value="Ascenseurs & Machinerie">Ascenseurs & Machinerie</option>
+                      <option value="Bâche à Eau & Surpresseur">Bâche à Eau & Surpresseur</option>
+                      <option value="Groupe Électrogène ATS">Groupe Électrogène ATS</option>
+                      <option value="Parking Sous-sol (S-1 / S-2)">Parking Sous-sol (S-1 / S-2)</option>
+                      <option value="Locaux Techniques / Sonelgaz">Locaux Techniques / Sonelgaz</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Bâtiment / Bloc</label>
+                    <input
+                      type="text"
+                      value={bloc}
+                      onChange={(e) => setBloc(e.target.value)}
+                      placeholder="Ex: Bloc A ou Sous-sol"
+                      className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Étage / Niveau</label>
+                    <input
+                      type="text"
+                      value={etage}
+                      onChange={(e) => setEtage(e.target.value)}
+                      placeholder="Ex: RDC, S-1, Toiture"
+                      className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg font-semibold"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedZonePromotion === 'EXTERIEUR' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Zone Extérieure</label>
+                    <select
+                      value={zone}
+                      onChange={(e) => setZone(e.target.value)}
+                      className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg font-semibold"
+                    >
+                      <option value="Façades Extérieures & Peinture">Façades Extérieures & Peinture</option>
+                      <option value="Espaces Verts & Arrosage">Espaces Verts & Arrosage</option>
+                      <option value="Clôture, Portails & Guérite">Clôture, Portails & Guérite</option>
+                      <option value="Voirie, Enrobé & Trottoirs">Voirie, Enrobé & Trottoirs</option>
+                      <option value="Éclairage Public Extérieur">Éclairage Public Extérieur</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 block mb-1">Repère Plan / Axe</label>
+                    <input
+                      type="text"
+                      value={repere}
+                      onChange={(e) => setRepere(e.target.value)}
+                      placeholder="Ex: Façade Nord, Entrée Résidence"
+                      className="w-full h-10 px-3 bg-white border border-slate-300 rounded-lg font-semibold"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Bâtiment / Bloc
+                </label>
+                <input
+                  type="text"
+                  value={bloc}
+                  onChange={(e) => setBloc(e.target.value)}
+                  placeholder="Ex: Bâtiment B"
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Étage / Niveau
+                </label>
+                <input
+                  type="text"
+                  value={etage}
+                  onChange={(e) => setEtage(e.target.value)}
+                  placeholder="Ex: R+2, Sous-sol"
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Zone / Pièce
+                </label>
+                <input
+                  type="text"
+                  value={zone}
+                  onChange={(e) => setZone(e.target.value)}
+                  placeholder="Ex: Voile V12, Cage escalier"
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Repère Plan / Axe
+                </label>
+                <input
+                  type="text"
+                  value={repere}
+                  onChange={(e) => setRepere(e.target.value)}
+                  placeholder="Ex: Axe 4-C / Poteau P8"
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                />
+              </div>
+            </div>
+          )}
 
           {/* --- NOUVEAUTÉ : ATTACHEMENT DU PLAN PDF --- */}
           <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">

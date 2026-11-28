@@ -29,6 +29,9 @@ import {
   X,
   BookOpen,
   BarChart3,
+  Key,
+  Home,
+  Sparkles,
 } from 'lucide-react';
 
 const WhatsAppIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -263,7 +266,7 @@ export default function ObservationsListPage() {
   return (
     <div className="space-y-6 animate-fadeIn pb-16">
       {/* 1. Header & Switcher de Chantier */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white tracking-tight">
@@ -278,7 +281,18 @@ export default function ObservationsListPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* 3 Boutons sur une seule ligne avec taille optimisée sans débordement */}
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar shrink-0">
+          {/* Raccourci Direct VEFA Remise des clés */}
+          <Link
+            href="/promotion"
+            className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-[11px] rounded-lg flex items-center gap-1 shadow-xs transition-all whitespace-nowrap shrink-0 border border-emerald-400/30"
+            title="Accès direct à la gestion des appartements et procédure de remise des clés"
+          >
+            <Key className="w-3.5 h-3.5" />
+            <span>Remise des Clés</span>
+          </Link>
+
           {/* Bouton Rédiger Journal Quotidien */}
           <button
             type="button"
@@ -286,59 +300,59 @@ export default function ObservationsListPage() {
               setActiveTab('JOURNAL');
               setShowAddJournalModal(true);
             }}
-            className="h-11 px-3.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-extrabold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+            className="h-9 px-2.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-extrabold text-[11px] rounded-lg flex items-center gap-1 shadow-xs transition-all whitespace-nowrap shrink-0"
           >
-            <BookOpen className="w-4 h-4 text-orange-400" />
-            <span>+ Rédiger Journal</span>
+            <BookOpen className="w-3.5 h-3.5 text-orange-400" />
+            <span>+ Journal</span>
           </button>
 
           {/* Bouton Nouvelle Réserve */}
           <Link
             href="/observations/new"
-            className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-display font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+            className="h-9 px-3 bg-primary hover:bg-primary-hover active:scale-95 text-white font-display font-extrabold text-[11px] rounded-lg flex items-center justify-center gap-1 shadow-xs transition-all uppercase tracking-wide whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            <span>Nouvelle Réserve</span>
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ Réserve</span>
           </Link>
         </div>
       </div>
 
-      {/* 2. Onglets d'Affichage Unifiés */}
-      <div className="flex items-center gap-1 sm:gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar pb-px">
+      {/* 2. Onglets d'Affichage Épurés & Simples (Grille sans slide) */}
+      <div className="bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl grid grid-cols-3 gap-1 border border-slate-200 dark:border-slate-800">
         <button
           onClick={() => setActiveTab('ALL')}
-          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
+          className={`h-9 px-2 rounded-lg font-display font-extrabold text-xs uppercase tracking-wide transition-all flex items-center justify-center gap-1.5 text-center truncate ${
             activeTab === 'ALL'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200 dark:border-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <ClipboardList className="w-4 h-4" />
-          <span>Toutes les Réserves ({filtered.length})</span>
+          <ClipboardList className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Réserves ({filtered.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('JOURNAL')}
-          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
+          className={`h-9 px-2 rounded-lg font-display font-extrabold text-xs uppercase tracking-wide transition-all flex items-center justify-center gap-1.5 text-center truncate ${
             activeTab === 'JOURNAL'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200 dark:border-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <Calendar className="w-4 h-4" />
-          <span>Journal Quotidien ({journalEntries.length})</span>
+          <Calendar className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Journal ({journalEntries.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('LOTS')}
-          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
+          className={`h-9 px-2 rounded-lg font-display font-extrabold text-xs uppercase tracking-wide transition-all flex items-center justify-center gap-1.5 text-center truncate ${
             activeTab === 'LOTS'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'bg-white dark:bg-slate-900 text-primary shadow-xs border border-slate-200 dark:border-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <Layers className="w-4 h-4" />
-          <span>Par Corps d’État</span>
+          <Layers className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Par Lots</span>
         </button>
       </div>
 

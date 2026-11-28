@@ -269,7 +269,7 @@ export interface LogementPromotion {
 export interface PartieCommuneStanding {
   id: string;
   titre: string;
-  categorie: 'EAU_HYDROPHORE' | 'GROUPE_ELECTROGENE' | 'ASCENSEURS' | 'ACCUEIL_SECURITE' | 'PARKING_SOUS_SOL';
+  categorie: 'EAU_HYDROPHORE' | 'GROUPE_ELECTROGENE' | 'ASCENSEURS' | 'ACCUEIL_SECURITE' | 'PARKING_SOUS_SOL' | 'AUTRES';
   description: string;
   conforme: boolean;
   statut: 'CONFORME' | 'A_VERIFIER' | 'EN_COURS_ESSAI';

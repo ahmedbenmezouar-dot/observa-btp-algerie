@@ -31,7 +31,10 @@ import {
   Camera,
   X,
   Phone,
+  FileSpreadsheet,
+  Download,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 
 export default function NewChantierWizardPage() {
   const router = useRouter();
@@ -43,6 +46,9 @@ export default function NewChantierWizardPage() {
   // Étape 1 : Infos Générales & Wilaya
   const [name, setName] = useState('');
   const [programmeType, setProgrammeType] = useState<Chantier['programmeType']>('PROMOTION_PRIVEE');
+  const [enablePromotionModule, setEnablePromotionModule] = useState<boolean>(true);
+  const [nombreLogementsPromo, setNombreLogementsPromo] = useState<number>(36);
+  const [nombreBlocsPromo, setNombreBlocsPromo] = useState<number>(2);
   const [wilaya, setWilaya] = useState('Alger');
   const [wilayaNumber, setWilayaNumber] = useState('16');
   const [commune, setCommune] = useState('Bab Ezzouar');
@@ -304,11 +310,64 @@ export default function NewChantierWizardPage() {
       }
 
       localStorage.setItem(`observa_invitations_${newChantierId}`, JSON.stringify(inviteMap));
+
+      // Si le module promotion est activé, initialiser la matrice des logements dans le localStorage
+      if (programmeType === 'PROMOTION_PRIVEE' && enablePromotionModule) {
+        const generatedLogements = [];
+        const typesPossibles: ('F2' | 'F3' | 'F4' | 'F5')[] = ['F3', 'F4', 'F3', 'F4', 'F2', 'F5'];
+        const total = Math.max(1, nombreLogementsPromo || 36);
+        const blocs = Math.max(1, nombreBlocsPromo || 2);
+
+        for (let i = 1; i <= total; i++) {
+          const blocIndex = ((i - 1) % blocs) + 1;
+          const blocLettre = String.fromCharCode(64 + blocIndex); // Bloc A, Bloc B...
+          const etage = Math.floor((i - 1) / (blocs * 3)) + 1;
+          const numLogement = `${blocLettre}${etage}0${((i - 1) % 4) + 1}`;
+          const type = typesPossibles[(i - 1) % typesPossibles.length];
+          const surface = type === 'F2' ? 75 : type === 'F3' ? 98 : type === 'F4' ? 138 : 165;
+
+          generatedLogements.push({
+            id: `log-${newChantierId}-${i}`,
+            numero: numLogement,
+            bloc: `Bloc ${blocLettre}`,
+            etage,
+            type,
+            surfaceM2: surface,
+            boxParking: `Place N°${i.toString().padStart(2, '0')} (S-1)`,
+            statut: i <= 2 ? 'CLES_REMISES' : i <= 6 ? 'PRET_A_LIVRER' : 'RESERVES_EN_COURS',
+            acquereur: {
+              nom: `Acquéreur ${numLogement}`,
+              telephone: `+213 550 ${String(10 + i).padStart(2, '0')} 00 00`,
+              dateReservation: '15/01/2024',
+              optionsTMA: ['Dalle de sol 60x60', 'Chauffage Central'],
+            },
+            pieces: [
+              { id: 'p1', nom: 'Hall Entrée', conforme: true, reservesCount: 0 },
+              { id: 'p2', nom: 'Séjour / Salon', conforme: i > 6 ? false : true, reservesCount: i > 6 ? 1 : 0, remarques: i > 6 ? 'Retouche peinture finition' : undefined },
+              { id: 'p3', nom: 'Cuisine', conforme: true, reservesCount: 0 },
+              { id: 'p4', nom: 'Chambres & SDB', conforme: true, reservesCount: 0 },
+            ],
+            totalReserves: i > 6 ? 1 : 0,
+            reservesLevees: i > 6 ? 0 : 2,
+            compteurs: {
+              electriciteSonelgaz: `E-88${1000 + i}`,
+              gazSonelgaz: `G-33${1000 + i}`,
+              eauSeorAde: `W-99${1000 + i}`,
+            },
+            nombreJeuxCles: 3,
+          });
+        }
+        localStorage.setItem('observa_promotion_logements', JSON.stringify(generatedLogements));
+      }
     } catch (e) {
       console.error(e);
     }
 
-    router.push(`/observations`);
+    if (programmeType === 'PROMOTION_PRIVEE' && enablePromotionModule) {
+      router.push('/promotion');
+    } else {
+      router.push(`/observations`);
+    }
   };
 
   return (
@@ -383,10 +442,16 @@ export default function NewChantierWizardPage() {
                 </label>
                 <select
                   value={programmeType}
-                  onChange={(e) => setProgrammeType(e.target.value as any)}
+                  onChange={(e) => {
+                    const val = e.target.value as any;
+                    setProgrammeType(val);
+                    if (val === 'PROMOTION_PRIVEE') {
+                      setEnablePromotionModule(true);
+                    }
+                  }}
                   className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="PROMOTION_PRIVEE">🏢 Promotion Immobilière Privée</option>
+                  <option value="PROMOTION_PRIVEE">🏢 Promotion Immobilière Privée (Logements VEFA)</option>
                   <option value="VILLA_INDIVIDUELLE">🏡 Villa / Maison Individuelle</option>
                   <option value="VRD_LOTISSEMENT">🚜 VRD / Lotissement Urbain</option>
                   <option value="AADL">🇩🇿 Programme National AADL</option>
@@ -441,7 +506,7 @@ export default function NewChantierWizardPage() {
 
               <div>
                 <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                  Commune / Localisation Précise
+                  Commune / Localisation Prrecise
                 </label>
                 <input
                   type="text"
@@ -452,6 +517,186 @@ export default function NewChantierWizardPage() {
                 />
               </div>
             </div>
+
+            {/* --- CONFIGURATION DU MODULE SPÉCIAL PROMOTION IMMOBILIÈRE --- */}
+            {programmeType === 'PROMOTION_PRIVEE' && (
+              <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800 rounded-xl space-y-3 animate-fadeIn">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1.5 bg-emerald-600 text-white rounded-lg">
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h4 className="font-display font-extrabold text-xs text-emerald-950 dark:text-emerald-200 uppercase tracking-wide">
+                        Activer le Module Spécial Promotion Immobilière & Acquéreurs
+                      </h4>
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
+                        Matrice d’appartements, pré-livraisons, TMA, bâche à eau & PV de remise des clés
+                      </p>
+                    </div>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={enablePromotionModule}
+                      onChange={(e) => setEnablePromotionModule(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
+
+                {enablePromotionModule && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-emerald-200 dark:border-emerald-900 text-xs">
+                    <div>
+                      <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                        Nombre de Logements (Appartements) :
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="500"
+                        value={nombreLogementsPromo}
+                        onChange={(e) => setNombreLogementsPromo(Number(e.target.value))}
+                        className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                        Nombre de Blocs / Bâtiments :
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="20"
+                        value={nombreBlocsPromo}
+                        onChange={(e) => setNombreBlocsPromo(Number(e.target.value))}
+                        className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-3 pt-2">
+                      <div className="p-3.5 bg-slate-900 text-white rounded-xl border border-slate-800 space-y-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="font-extrabold text-xs text-white flex items-center gap-1.5">
+                              <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                              <span>Gabarit Excel & Google Sheets pour vos Logements</span>
+                            </span>
+                            <span className="text-[11px] text-slate-300 block">
+                              Structure exacte des colonnes attendues pour l'import de votre résidence
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const templateData = [
+                                {
+                                  Numero: 'A101',
+                                  Bloc: 'Bloc A',
+                                  Etage: 1,
+                                  Type: 'F3',
+                                  SurfaceM2: 105,
+                                  BoxParking: 'Place N°01 (S-1)',
+                                  Statut: 'PRET_A_LIVRER',
+                                  AcquereurNom: 'M. Rachid Benali',
+                                  AcquereurTel: '+213 661 11 22 33',
+                                  OptionsTMA: 'Dalle de sol 80x80; Chauffage central',
+                                },
+                                {
+                                  Numero: 'A102',
+                                  Bloc: 'Bloc A',
+                                  Etage: 1,
+                                  Type: 'F4',
+                                  SurfaceM2: 135,
+                                  BoxParking: 'Place N°02 (S-1)',
+                                  Statut: 'RESERVES_EN_COURS',
+                                  AcquereurNom: 'Mme Amel Zerrouki',
+                                  AcquereurTel: '+213 550 44 55 66',
+                                  OptionsTMA: 'Cuisine équipée haut standing',
+                                },
+                                {
+                                  Numero: 'B101',
+                                  Bloc: 'Bloc B',
+                                  Etage: 1,
+                                  Type: 'F3',
+                                  SurfaceM2: 98,
+                                  BoxParking: 'Place N°05 (S-1)',
+                                  Statut: 'CLES_REMISES',
+                                  AcquereurNom: 'Dr. Kamel Haddad',
+                                  AcquereurTel: '+213 770 99 88 77',
+                                  OptionsTMA: 'Porte blindée Turque',
+                                },
+                              ];
+                              const ws = XLSX.utils.json_to_sheet(templateData);
+                              const wb = XLSX.utils.book_new();
+                              XLSX.utils.book_append_sheet(wb, ws, 'Logements Promotion');
+                              XLSX.writeFile(wb, 'modele_promotion_immobiliere_observa.xlsx');
+                            }}
+                            className="h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm transition-all self-start sm:self-auto"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Télécharger Gabarit (.xlsx)</span>
+                          </button>
+                        </div>
+
+                        {/* Aperçu Miniature du Tableau avec les Noms Exacts des Colonnes */}
+                        <div className="rounded-lg border border-slate-700 overflow-hidden bg-slate-950/80 text-[10px]">
+                          <div className="bg-slate-800 text-slate-300 font-mono px-2 py-1 border-b border-slate-700 flex items-center justify-between">
+                            <span className="font-bold">Aperçu visuel des colonnes du tableau Excel / Google Sheets :</span>
+                            <span className="text-[9px] text-emerald-400 font-bold">✓ 100% Compatible Sheets / Excel</span>
+                          </div>
+                          <div className="overflow-x-auto p-1.5">
+                            <table className="w-full text-left font-mono">
+                              <thead>
+                                <tr className="bg-emerald-950/80 text-emerald-300 border-b border-slate-800">
+                                  <th className="p-1 px-2 border-r border-slate-800">Numero</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">Bloc</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">Etage</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">Type</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">SurfaceM2</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">BoxParking</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">Statut</th>
+                                  <th className="p-1 px-2 border-r border-slate-800">AcquereurNom</th>
+                                  <th className="p-1 px-2">AcquereurTel</th>
+                                </tr>
+                              </thead>
+                              <tbody className="text-slate-300 divide-y divide-slate-800/60">
+                                <tr>
+                                  <td className="p-1 px-2 border-r border-slate-800 font-bold text-white">A101</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">Bloc A</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">1</td>
+                                  <td className="p-1 px-2 border-r border-slate-800 text-amber-300">F3</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">105</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">Place N°01</td>
+                                  <td className="p-1 px-2 border-r border-slate-800 text-blue-300">PRET_A_LIVRER</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">M. Rachid Benali</td>
+                                  <td className="p-1 px-2 text-slate-400">+213 661...</td>
+                                </tr>
+                                <tr>
+                                  <td className="p-1 px-2 border-r border-slate-800 font-bold text-white">A102</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">Bloc A</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">1</td>
+                                  <td className="p-1 px-2 border-r border-slate-800 text-amber-300">F4</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">135</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">Place N°02</td>
+                                  <td className="p-1 px-2 border-r border-slate-800 text-amber-300">RESERVES_EN_COURS</td>
+                                  <td className="p-1 px-2 border-r border-slate-800">Mme Amel Zerrouki</td>
+                                  <td className="p-1 px-2 text-slate-400">+213 550...</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-emerald-800 dark:text-emerald-400 bg-white/70 dark:bg-slate-900/60 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800/60">
+                        💡 <strong>Matrice personnalisable :</strong> Une matrice initiale de {nombreLogementsPromo} appartements sera générée automatiquement. Vous pourrez également importer vos fichiers <strong>Excel (.xlsx)</strong> ou copier-coller depuis <strong>Google Sheets</strong> à tout moment.
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Planning Chantier (Date de début + Durée) */}
             <div className="p-4 bg-orange-50/50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-xl space-y-3">
