@@ -89,6 +89,7 @@ export interface ActionHistory {
     | 'REFUS_CONTESTATION'
     | 'ORDRE_SERVICE'
     | 'COMMENTAIRE'
+    | 'RELANCE_MOE'
     | 'DEROGATION';
   timestamp: string;
   comment?: string;

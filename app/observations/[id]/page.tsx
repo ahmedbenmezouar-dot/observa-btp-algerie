@@ -30,6 +30,9 @@ import {
   Check,
   X,
   Sparkles,
+  Bell,
+  Printer,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function ObservationDetailPage() {
@@ -56,6 +59,32 @@ export default function ObservationDetailPage() {
   const [moeDecision, setMoeDecision] = useState<'VALIDER' | 'MAINTENIR' | 'OS' | 'DEROGATION'>('VALIDER');
   const [moeInstruction, setMoeInstruction] = useState('');
   const [moeDeadline, setMoeDeadline] = useState('48h');
+  const [reminderSent, setReminderSent] = useState(false);
+
+  const handleMoeSendReminder = () => {
+    if (!observation) return;
+    const newAction: ActionHistory = {
+      id: `act-${Date.now()}`,
+      observationId: observation.id,
+      authorId: currentUser.id,
+      authorName: currentUser.name,
+      authorRole: currentUser.role,
+      authorCompany: currentUser.company,
+      type: 'RELANCE_MOE',
+      timestamp: new Date().toISOString(),
+      comment: `Rappel formel émis par ${currentUser.name} (${currentUser.roleLabel}) : Merci de respecter le délai d'intervention technique.`,
+    };
+
+    const updated = {
+      ...observation,
+      updatedAt: new Date().toISOString(),
+      actions: [...observation.actions, newAction],
+    };
+
+    updateObservation(updated);
+    setReminderSent(true);
+    setTimeout(() => setReminderSent(false), 2500);
+  };
 
   // Photo de levée
   const [isUploadingResolution, setIsUploadingResolution] = useState(false);
@@ -453,130 +482,477 @@ export default function ObservationDetailPage() {
         )}
       </section>
 
-      {/* 4. BARRE D'ACTIONS EXÉCUTANT / SOUS-TRAITANT */}
+      {/* STEPPER DU CYCLE DE VIE DE LA RÉSERVE */}
+      <section className="bg-white rounded-2xl p-4 border border-slate-200 shadow-industrial">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+          <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
+            Cycle de vie & Avancement
+          </span>
+          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+            observation.status === 'VALIDEE'
+              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+              : observation.status === 'A_VALIDER'
+              ? 'bg-blue-100 text-blue-800 border border-blue-300 animate-pulse'
+              : observation.status === 'EN_COURS'
+              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+              : observation.status === 'REFUSEE'
+              ? 'bg-red-100 text-red-800 border border-red-300'
+              : 'bg-slate-100 text-slate-700 border border-slate-300'
+          }`}>
+            {observation.status === 'VALIDEE'
+              ? '✓ Clôturée & Levée'
+              : observation.status === 'A_VALIDER'
+              ? '⏳ En Attente Visa MOE'
+              : observation.status === 'EN_COURS'
+              ? '⚡ Travaux en cours'
+              : observation.status === 'REFUSEE'
+              ? '⚠️ Contestée / Arbitrage'
+              : observation.status === 'ORDRE_SERVICE'
+              ? '🚨 Sous Ordre de Service'
+              : '📢 Nouvelle Réserve Émise'}
+          </span>
+        </div>
+
+        {/* Stepper visuel 4 étapes */}
+        <div className="grid grid-cols-4 gap-1.5 text-center">
+          {/* Étape 1 : Émise */}
+          <div className="space-y-1">
+            <div className={`h-2 rounded-full transition-all ${
+              observation.status !== 'REFUSEE' ? 'bg-primary' : 'bg-slate-300'
+            }`} />
+            <span className="block text-[10px] font-extrabold text-slate-800 uppercase">1. Émise</span>
+            <span className="block text-[9px] text-slate-400">Constat MOE</span>
+          </div>
+
+          {/* Étape 2 : En cours */}
+          <div className="space-y-1">
+            <div className={`h-2 rounded-full transition-all ${
+              observation.status === 'EN_COURS' || observation.status === 'ORDRE_SERVICE' || observation.status === 'A_VALIDER' || observation.status === 'VALIDEE'
+                ? 'bg-amber-500'
+                : 'bg-slate-200'
+            }`} />
+            <span className={`block text-[10px] font-extrabold uppercase ${
+              observation.status === 'EN_COURS' || observation.status === 'ORDRE_SERVICE'
+                ? 'text-amber-600'
+                : 'text-slate-600'
+            }`}>2. Prise en charge</span>
+            <span className="block text-[9px] text-slate-400">Sous-traitant</span>
+          </div>
+
+          {/* Étape 3 : Soumise à validation */}
+          <div className="space-y-1">
+            <div className={`h-2 rounded-full transition-all ${
+              observation.status === 'A_VALIDER' || observation.status === 'VALIDEE'
+                ? 'bg-blue-600'
+                : 'bg-slate-200'
+            }`} />
+            <span className={`block text-[10px] font-extrabold uppercase ${
+              observation.status === 'A_VALIDER'
+                ? 'text-blue-600'
+                : 'text-slate-600'
+            }`}>3. Levée</span>
+            <span className="block text-[9px] text-slate-400">Photo fournie</span>
+          </div>
+
+          {/* Étape 4 : Clôturée */}
+          <div className="space-y-1">
+            <div className={`h-2 rounded-full transition-all ${
+              observation.status === 'VALIDEE'
+                ? 'bg-emerald-600'
+                : 'bg-slate-200'
+            }`} />
+            <span className={`block text-[10px] font-extrabold uppercase ${
+              observation.status === 'VALIDEE'
+                ? 'text-emerald-600'
+                : 'text-slate-600'
+            }`}>4. Clôture</span>
+            <span className="block text-[9px] text-slate-400">Visa MOE/CTC</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. ACTIONS EXÉCUTANT / SOUS-TRAITANT (Conditionnées selon le statut) */}
       <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-industrial space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Building className="w-5 h-5 text-primary" />
             <h2 className="font-display font-extrabold text-base text-slate-900 uppercase tracking-tight">
-              Actions Exécutant & Entreprise
+              Espace Exécutant & Sous-Traitant
             </h2>
           </div>
-          <span className="text-[10px] font-bold text-slate-400 uppercase">
-            Sous-traitant
+          <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full uppercase">
+            {observation.lotName} • {observation.assignedLotCompany}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          {/* Accepter */}
-          <button
-            onClick={handleContractorAccept}
-            disabled={observation.status === 'EN_COURS' || observation.status === 'VALIDEE'}
-            className="min-h-[56px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 active:scale-[0.98] text-white font-display font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-            <span>ACCEPTER PRISE EN CHARGE</span>
-          </button>
+        {/* STATUT 1 : NOUVELLE OBSERVATION (OUVERTE) */}
+        {observation.status === 'OUVERTE' && (
+          <div className="space-y-3">
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2.5">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-extrabold">Nouvelle réserve assignée à votre entreprise</p>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  Veuillez accepter la prise en charge pour planifier l’intervention ou contester si la responsabilité incombe à un autre corps d’état.
+                </p>
+              </div>
+            </div>
 
-          {/* Terminé + Photo de levée */}
-          <button
-            onClick={() => resolutionInputRef.current?.click()}
-            disabled={observation.status === 'VALIDEE'}
-            className="min-h-[56px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 active:scale-[0.98] text-white font-display font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
-          >
-            <Camera className="w-5 h-5 text-blue-200" />
-            <span>
-              {isUploadingResolution ? 'Chargement...' : 'TERMINÉ + PHOTO LEVÉE'}
-            </span>
-          </button>
-          <input
-            type="file"
-            ref={resolutionInputRef}
-            onChange={handleContractorFinish}
-            accept="image/*"
-            className="hidden"
-          />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {/* Choix 1 : Accepter */}
+              <button
+                onClick={handleContractorAccept}
+                className="min-h-[52px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-display font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                <span>1. ACCEPTER LA PRISE EN CHARGE</span>
+              </button>
 
-          {/* Refuser / Bloqué */}
-          <button
-            onClick={() => setIsRefusalModalOpen(true)}
-            disabled={observation.status === 'VALIDEE' || observation.status === 'REFUSEE'}
-            className="min-h-[56px] px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 active:scale-[0.98] text-white font-display font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
-          >
-            <XCircle className="w-5 h-5" />
-            <span>REFUSER / BLOQUÉ</span>
-          </button>
-        </div>
+              {/* Choix 2 : Refuser / Contester */}
+              <button
+                onClick={() => setIsRefusalModalOpen(true)}
+                className="min-h-[52px] px-4 rounded-xl bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white font-display font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+              >
+                <XCircle className="w-5 h-5" />
+                <span>2. REFUSER / CONTESTER CETTE RÉSERVE</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STATUT 2 : TRAVAUX EN COURS (EN_COURS ou ORDRE_SERVICE) */}
+        {(observation.status === 'EN_COURS' || observation.status === 'ORDRE_SERVICE') && (
+          <div className="space-y-3">
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-extrabold">Intervention en cours sur chantier</p>
+                <p className="text-[11px] text-blue-800 mt-0.5">
+                  Une fois les travaux de reprise exécutés selon les normes, prenez la photo de levée. Si vous rencontrez une anomalie terrain, signalez-la.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {/* Choix 1 : Terminé + Photo de levée */}
+              <button
+                onClick={() => resolutionInputRef.current?.click()}
+                className="min-h-[52px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-display font-black text-xs flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+              >
+                <Camera className="w-5 h-5 text-blue-200" />
+                <span>
+                  {isUploadingResolution ? 'Compression photo...' : 'DÉCLARER TERMINÉ + PHOTO LEVÉE'}
+                </span>
+              </button>
+              <input
+                type="file"
+                ref={resolutionInputRef}
+                onChange={handleContractorFinish}
+                accept="image/*"
+                className="hidden"
+              />
+
+              {/* Choix 2 : Signaler un blocage / problème */}
+              <button
+                onClick={() => setIsRefusalModalOpen(true)}
+                className="min-h-[52px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-display font-extrabold text-xs flex items-center justify-center gap-2 transition-all uppercase tracking-wide"
+              >
+                <AlertTriangle className="w-5 h-5 text-amber-600" />
+                <span>SIGNALER UN BLOCAGE / PROBLÈME</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* STATUT 3 : EN ATTENTE DE VALIDATION MOE (A_VALIDER) */}
+        {observation.status === 'A_VALIDER' && (
+          <div className="space-y-3">
+            <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-extrabold text-emerald-950">
+                  Levée déclarée avec preuve photo transmise ✓
+                </p>
+                <p className="text-[11px] text-emerald-800 mt-1">
+                  Votre photo de levée a été envoyée avec succès. Elle est actuellement examinée par la Maîtrise d’Œuvre (MOE) et le bureau de contrôle CTC pour validation définitive.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                onClick={() => resolutionInputRef.current?.click()}
+                className="text-xs font-bold text-slate-600 hover:text-primary flex items-center gap-1.5 p-2 rounded-lg hover:bg-slate-50 transition-all"
+              >
+                <Camera className="w-4 h-4 text-slate-400" />
+                <span>+ Ajouter une autre photo complémentaire</span>
+              </button>
+              <input
+                type="file"
+                ref={resolutionInputRef}
+                onChange={handleContractorFinish}
+                accept="image/*"
+                className="hidden"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* STATUT 4 : RÉSERVE CONTESTÉE / REFUSÉE (REFUSEE) */}
+        {observation.status === 'REFUSEE' && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-xs text-red-900 flex items-start gap-3">
+            <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-extrabold text-red-950">
+                Réserve contestée par votre entreprise
+              </p>
+              <p className="text-[11px] text-red-800 mt-1">
+                Votre motif de contestation a été transmis au Maître d’Œuvre pour arbitrage. Vous serez notifié de la décision finale.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* STATUT 5 : VALIDÉE / CLÔTURÉE (VALIDEE) */}
+        {observation.status === 'VALIDEE' && (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
+              <div>
+                <p className="font-extrabold text-emerald-950">
+                  Réserve officiellement levée et clôturée
+                </p>
+                <p className="text-[11px] text-emerald-800">
+                  Travaux certifiés conformes aux règles de l’art et aux exigences CTC/BET.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* 5. BARRE DE DÉCISION MOE / CONTRÔLE CTC */}
+      {/* 5. DÉCISION DONNEUR D'ORDRE (MOE, BET & CTC) (Conditionnée selon le statut) */}
       <section className="bg-slate-900 rounded-2xl p-5 text-white shadow-xl space-y-4 border border-slate-800">
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-primary text-white text-[10px] font-black uppercase">
-              Arbitrage
+              Donneur d’Ordre
             </span>
             <h2 className="font-display font-extrabold text-base text-white uppercase tracking-tight">
-              Décision Maîtrise d’Œuvre (MOE) & CTC
+              Arbitrage Maîtrise d’Œuvre (MOE) & Contrôle CTC
             </h2>
           </div>
-          <button
-            onClick={() => setIsMoeModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold active:scale-95 transition-all shadow-md"
-          >
-            Trancher / Décider
-          </button>
+          {observation.status === 'VALIDEE' ? (
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-black uppercase">
+              Certifié Conforme ✓
+            </span>
+          ) : (
+            <button
+              onClick={() => setIsMoeModalOpen(true)}
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold active:scale-95 transition-all shadow-md"
+            >
+              Trancher / Décider
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <button
-            onClick={() => {
-              setMoeDecision('VALIDER');
-              setIsMoeModalOpen(true);
-            }}
-            className="p-3 rounded-xl bg-slate-800/80 hover:bg-emerald-950/60 border border-slate-700 text-left transition-all"
-          >
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 mb-1" />
-            <div className="font-extrabold text-white">Valider & Clôturer</div>
-            <div className="text-[10px] text-slate-400">Levée conforme</div>
-          </button>
+        {/* CAS A : STATUT OUVERTE (En attente de prise en charge par l'entreprise) */}
+        {observation.status === 'OUVERTE' && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-300">
+              L’observation a été notifiée au sous-traitant. En tant que MOE, vous pouvez émettre un rappel ou imposer un ordre de service immédiat :
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                onClick={handleMoeSendReminder}
+                disabled={reminderSent}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition-all flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-amber-400" />
+                    <span>Envoyer Relance d'Urgence</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Notification instantanée au sous-traitant</div>
+                </div>
+                {reminderSent && <span className="text-[10px] font-bold text-emerald-400">Envoyé !</span>}
+              </button>
 
-          <button
-            onClick={() => {
-              setMoeDecision('MAINTENIR');
-              setIsMoeModalOpen(true);
-            }}
-            className="p-3 rounded-xl bg-slate-800/80 hover:bg-red-950/60 border border-slate-700 text-left transition-all"
-          >
-            <Clock className="w-5 h-5 text-amber-400 mb-1" />
-            <div className="font-extrabold text-white">Maintenir Réserve</div>
-            <div className="text-[10px] text-slate-400">Reprise sous 48h</div>
-          </button>
+              <button
+                onClick={() => {
+                  setMoeDecision('OS');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-orange-950/60 border border-slate-700 text-left transition-all flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-orange-400" />
+                    <span>Émettre un Ordre de Service (OS)</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Injonction officielle sous astreinte</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
 
-          <button
-            onClick={() => {
-              setMoeDecision('OS');
-              setIsMoeModalOpen(true);
-            }}
-            className="p-3 rounded-xl bg-slate-800/80 hover:bg-orange-950/60 border border-slate-700 text-left transition-all"
-          >
-            <FileText className="w-5 h-5 text-orange-400 mb-1" />
-            <div className="font-extrabold text-white">Émettre un OS</div>
-            <div className="text-[10px] text-slate-400">Ordre de Service</div>
-          </button>
+        {/* CAS B : STATUT EN_COURS ou ORDRE_SERVICE (Travaux en cours de réalisation) */}
+        {(observation.status === 'EN_COURS' || observation.status === 'ORDRE_SERVICE') && (
+          <div className="space-y-3">
+            <p className="text-xs text-slate-300">
+              Le sous-traitant a pris en charge la reprise. Suivez l’avancement ou relancez en cas de retard sur le délai imparti :
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                onClick={handleMoeSendReminder}
+                disabled={reminderSent}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition-all flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-amber-400" />
+                    <span>Relance Délai de Levée</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Rappel de l’échéance contractuelle</div>
+                </div>
+                {reminderSent && <span className="text-[10px] font-bold text-emerald-400">Envoyé !</span>}
+              </button>
 
-          <button
-            onClick={() => {
-              setMoeDecision('DEROGATION');
-              setIsMoeModalOpen(true);
-            }}
-            className="p-3 rounded-xl bg-slate-800/80 hover:bg-blue-950/60 border border-slate-700 text-left transition-all"
-          >
-            <FileCheck className="w-5 h-5 text-blue-400 mb-1" />
-            <div className="font-extrabold text-white">Dérogation BET</div>
-            <div className="text-[10px] text-slate-400">Tolérance admise</div>
-          </button>
-        </div>
+              <button
+                onClick={() => {
+                  setMoeDecision('OS');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-orange-950/60 border border-slate-700 text-left transition-all flex items-center justify-between"
+              >
+                <div>
+                  <div className="font-extrabold text-white text-xs flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-orange-400" />
+                    <span>Mettre en Demeure (OS)</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">Formaliser au journal de chantier</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CAS C : STATUT A_VALIDER (L'entreprise a soumis la photo de levée -> Le MOE doit trancher) */}
+        {observation.status === 'A_VALIDER' && (
+          <div className="space-y-3">
+            <div className="p-3 bg-blue-950/60 border border-blue-500/40 rounded-xl text-xs text-blue-200">
+              <span className="font-black text-white">Action requise : </span>
+              L’entreprise a fourni la preuve photographique de la levée. Veuillez examiner le résultat et prononcer la décision :
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              {/* Choix 1 : Valider */}
+              <button
+                onClick={() => {
+                  setMoeDecision('VALIDER');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3.5 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-600/50 text-left transition-all group"
+              >
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Valider & Clôturer</div>
+                <div className="text-[10px] text-emerald-300">Levée conforme aux normes</div>
+              </button>
+
+              {/* Choix 2 : Refuser */}
+              <button
+                onClick={() => {
+                  setMoeDecision('MAINTENIR');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3.5 rounded-xl bg-red-950/70 hover:bg-red-900 border border-red-600/50 text-left transition-all group"
+              >
+                <Clock className="w-5 h-5 text-red-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Refuser la Levée</div>
+                <div className="text-[10px] text-red-300">Reprise sous 24/48h requise</div>
+              </button>
+
+              {/* Choix 3 : Dérogation */}
+              <button
+                onClick={() => {
+                  setMoeDecision('DEROGATION');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3.5 rounded-xl bg-blue-950/70 hover:bg-blue-900 border border-blue-600/50 text-left transition-all group"
+              >
+                <FileCheck className="w-5 h-5 text-blue-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Dérogation BET</div>
+                <div className="text-[10px] text-blue-300">Tolérance technique admise</div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CAS D : STATUT REFUSEE (L'entreprise a contesté -> Arbitrage MOE) */}
+        {observation.status === 'REFUSEE' && (
+          <div className="space-y-3">
+            <div className="p-3 bg-red-950/60 border border-red-500/40 rounded-xl text-xs text-red-200">
+              <span className="font-black text-white">Arbitrage de contestation : </span>
+              L’entreprise refuse la prise en charge. En tant que MOE, vous devez trancher le litige :
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <button
+                onClick={() => {
+                  setMoeDecision('MAINTENIR');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-red-950/60 border border-slate-700 text-left transition-all"
+              >
+                <Clock className="w-5 h-5 text-amber-400 mb-1" />
+                <div className="font-extrabold text-white">Maintenir l’Exigence</div>
+                <div className="text-[10px] text-slate-400">Imposer reprise sous 48h</div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMoeDecision('OS');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-orange-950/60 border border-slate-700 text-left transition-all"
+              >
+                <FileText className="w-5 h-5 text-orange-400 mb-1" />
+                <div className="font-extrabold text-white">Passer en OS</div>
+                <div className="text-[10px] text-slate-400">Ordre exécutoire formel</div>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMoeDecision('DEROGATION');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3 rounded-xl bg-slate-800 hover:bg-blue-950/60 border border-slate-700 text-left transition-all"
+              >
+                <FileCheck className="w-5 h-5 text-blue-400 mb-1" />
+                <div className="font-extrabold text-white">Classer / Dérogation</div>
+                <div className="text-[10px] text-slate-400">Accepter l’argument</div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* CAS E : STATUT VALIDEE (Réserve officiellement clôturée) */}
+        {observation.status === 'VALIDEE' && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-xl text-xs text-emerald-200">
+            <div>
+              <p className="font-extrabold text-white">Procès-Verbal de Levée Disponible</p>
+              <p className="text-[11px] text-emerald-300">Ce constat fait foi pour la réception provisoire et le décompte général définitif (DGD).</p>
+            </div>
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-2 rounded-xl bg-white text-slate-900 font-extrabold text-xs flex items-center gap-2 shadow-sm hover:bg-slate-100 transition-all shrink-0"
+            >
+              <Printer className="w-4 h-4 text-slate-700" />
+              <span>Imprimer le PV de Levée</span>
+            </button>
+          </div>
+        )}
       </section>
 
       {/* 6. Fil de Discussion & Audit Trail Chronologique */}

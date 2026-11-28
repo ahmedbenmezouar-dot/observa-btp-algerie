@@ -354,17 +354,6 @@ export default function ProfilAbonnementPage() {
                 <span>{subscription.planName.split(' ')[0]} {subscription.planName.split(' ')[1]}</span>
               </div>
             </div>
-
-            <button
-              onClick={() => {
-                setActiveTab('ABONNEMENT');
-                setShowUpgradeModal(true);
-              }}
-              className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow-sm transition-all uppercase tracking-wide"
-            >
-              <Zap className="w-4 h-4" />
-              <span>Changer d'offre</span>
-            </button>
           </div>
         </div>
 
@@ -996,14 +985,20 @@ export default function ProfilAbonnementPage() {
                     onChange={(e) => setNewCompanyActivity(e.target.value)}
                     className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
                   >
+                    <option value="Maîtrise d'Œuvre (MOE / Architecte)">📐 Maîtrise d'Œuvre (MOE / Architecte & Suivi)</option>
+                    <option value="Maîtrise d'Ouvrage (MOA / Promoteur)">🏛️ Maîtrise d'Ouvrage (MOA / Promoteur / Client)</option>
                     <option value="Entreprise Générale BTP & Travaux Publics">🏢 Entreprise Générale BTP & Travaux Publics</option>
                     <option value="Gros Œuvre, Fondations & Béton Armé">🧱 Gros Œuvre, Fondations & Béton Armé</option>
-                    <option value="Second Œuvre & Finition (Peinture, Faïence)">🎨 Second Œuvre & Finition (Peinture, Faïence)</option>
-                    <option value="Électricité Industrielle & Bâtiment">⚡ Électricité Industrielle & Bâtiment</option>
-                    <option value="Plomberie, Sanitaire & Climatisation VRV">💧 Plomberie, Sanitaire & Climatisation VRV</option>
+                    <option value="Voirie & Réseaux Divers (VRD)">🚜 Voirie & Réseaux Divers (VRD / Terrassement)</option>
+                    <option value="Bureau d'Études Techniques (BET)">📐 Bureau d'Études Techniques (BET Structures & Fluides)</option>
+                    <option value="Organisme de Contrôle Technique (CTC)">🔍 Organisme National de Contrôle Technique (CTC)</option>
+                    <option value="Coordination Sécurité & Santé (HSE)">🛡️ Coordination Sécurité & Santé de Chantier (HSE)</option>
+                    <option value="Électricité Industrielle & Bâtiment">⚡ Électricité Courants Forts / Faibles</option>
+                    <option value="Plomberie Sanitaire & Climatisation CVC">💧 Plomberie Sanitaire, CVC & Gaz de Ville</option>
                     <option value="Étanchéité Terrasses & Isolations">🛡️ Étanchéité Terrasses & Isolations</option>
-                    <option value="Bureau d'Études Techniques (BET)">📐 Bureau d'Études Techniques (BET)</option>
-                    <option value="Bureau de Contrôle Technique (CTC / HSE)">🔍 Organisme de Contrôle CTC / Sécurité HSE</option>
+                    <option value="Second Œuvre & Finitions">🎨 Second Œuvre & Finitions (Peinture, Faïence, Sols)</option>
+                    <option value="Menuiserie Aluminium / PVC">🚪 Menuiserie Aluminium / PVC & Double Vitrage</option>
+                    <option value="Ascenseurs & Équipements">🛗 Ascenseurs & Équipements Électromécaniques</option>
                   </select>
                 </div>
 
