@@ -1,5 +1,31 @@
 import { Lot } from '../types';
 
+export const STANDARD_ALGERIAN_LOTS = [
+  { code: '01', name: 'Terrassement, Déblais/Remblais & Fondations' },
+  { code: '02', name: 'Gros Œuvre, Poteaux, Poutres & Béton Armé' },
+  { code: '03', name: 'Maçonnerie, Briques & Cloisons Intérieures' },
+  { code: '04', name: 'Étanchéité Terrasses, Balcons & Isolations' },
+  { code: '05', name: 'Plâtrerie, Enduits & Faux-Plafonds BA13' },
+  { code: '06', name: 'Électricité CFO (Force) & Tableau TGBT' },
+  { code: '07', name: 'Courants Faibles (CFA), Fibre, Interphonie & Vidéo' },
+  { code: '08', name: 'Plomberie Sanitaire, Évacuations & Colonnes' },
+  { code: '09', name: 'Chauffage Central, Climatisation VRV & Gaz' },
+  { code: '10', name: 'Menuiserie Aluminium / PVC & Double Vitrage' },
+  { code: '11', name: 'Menuiserie Bois Massif & Portes Paliers' },
+  { code: '12', name: 'Revêtements Sols & Murs (Faïence, Dalle de Sol, Marbre)' },
+  { code: '13', name: 'Ferronnerie, Garde-Corps & Rampes d’Escalier' },
+  { code: '14', name: 'Peinture Intérieure, Satinée & Décorative' },
+  { code: '15', name: 'Ravalement & Enduits de Façade Monocouche' },
+  { code: '16', name: 'Ascenseurs, Monte-Charges & Machinerie Normes CTC' },
+  { code: '17', name: 'Sécurité Incendie, RIA & Détection Fumée' },
+  { code: '18', name: 'VRD, Assainissement & Regards BVA' },
+  { code: '19', name: 'Voirie, Trottoirs, Bordures T2/T3 & Enrobé' },
+  { code: '20', name: 'Éclairage Public Solaire & Postes Sonelgaz' },
+  { code: '21', name: 'Espaces Verts, Arrosage & Clôtures Extérieures' },
+  { code: '22', name: 'Aménagement Piscine, Local Technique & Étanchéité' },
+];
+
+
 export interface LotTemplate {
   id: string;
   name: string;

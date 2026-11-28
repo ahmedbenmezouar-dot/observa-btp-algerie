@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../../context/AppContext';
 import { Chantier, Lot } from '../../../types';
-import { CHANTIER_TEMPLATES } from '../../../lib/lot-templates';
+import { CHANTIER_TEMPLATES, STANDARD_ALGERIAN_LOTS } from '../../../lib/lot-templates';
 import {
   Building2,
   MapPin,
@@ -27,11 +27,16 @@ import {
   Home,
   Truck,
   Building,
+  Upload,
+  Camera,
+  X,
+  Phone,
 } from 'lucide-react';
 
 export default function NewChantierWizardPage() {
   const router = useRouter();
   const { addChantier } = useApp();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<number>(1);
 
@@ -43,22 +48,39 @@ export default function NewChantierWizardPage() {
   const [commune, setCommune] = useState('Bab Ezzouar');
   const [clientName, setClientName] = useState('SARL Promotion Immobilière El Djazair');
   
-  // Nouveautés : Planning & Date de début & Durée & Image de couverture
+  // Planning & Date de début & Durée & Image de couverture
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [durationMonths, setDurationMonths] = useState<number>(18);
-  const [coverImage, setCoverImage] = useState(
+  const [coverImage, setCoverImage] = useState<string>(
     'https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80'
   );
 
-  // Étape 2 : CTC, BET & Sécurité HSE
+  // Étape 2 : CTC, BET & Sécurité HSE (avec contact & invitations directes)
   const [ctcBureau, setCtcBureau] = useState('CTC Centre - Organisme National de Contrôle');
+  const [ctcContact, setCtcContact] = useState('Ing. Farid Khelil');
+  const [ctcPhone, setCtcPhone] = useState('+213 770 33 22 11');
+  const [ctcEmail, setCtcEmail] = useState('contact@ctc-centre.dz');
+  const [inviteCtc, setInviteCtc] = useState(true);
+
   const [betBureau, setBetBureau] = useState('BET Safir Ingénierie & Structures');
+  const [betContact, setBetContact] = useState('Mustapha Djerba');
+  const [betPhone, setBetPhone] = useState('+213 552 11 22 33');
+  const [betEmail, setBetEmail] = useState('contact@safir-bet.dz');
+  const [inviteBet, setInviteBet] = useState(true);
+
   const [moeName, setMoeName] = useState('Cabinet d’Architecture & Maîtrise d’Œuvre ARCHI-DZ');
+  const [moeContact, setMoeContact] = useState('Ing. Amina Bouzid');
+  const [moePhone, setMoePhone] = useState('+213 560 45 67 89');
+  const [moeEmail, setMoeEmail] = useState('moe@archi-dz.com');
+  const [inviteMoe, setInviteMoe] = useState(true);
+
   const [hseManager, setHseManager] = useState('Ing. Mohamed Tahar (Resp. Sécurité HSE)');
+  const [hsePhone, setHsePhone] = useState('+213 661 22 33 44');
+  const [hseEmail, setHseEmail] = useState('hse@btp-alger.dz');
+  const [inviteHse, setInviteHse] = useState(true);
 
   // Étape 3 : Lots & Sous-traitants
   const [lots, setLots] = useState<Lot[]>(() => {
-    // Par défaut, charger le template de Promotion Immobilière
     const promo = CHANTIER_TEMPLATES.PROMOTION_IMMOBILIERE.lots;
     return promo.map((l, idx) => ({
       ...l,
@@ -69,7 +91,7 @@ export default function NewChantierWizardPage() {
   });
 
   const [newLotCode, setNewLotCode] = useState('10');
-  const [newLotName, setNewLotName] = useState('');
+  const [newLotName, setNewLotName] = useState(STANDARD_ALGERIAN_LOTS[0].name);
   const [newLotCompany, setNewLotCompany] = useState('');
   const [newLotManager, setNewLotManager] = useState('');
   const [newLotPhone, setNewLotPhone] = useState('+213 ');
@@ -92,7 +114,7 @@ export default function NewChantierWizardPage() {
         setSavedStructures(JSON.parse(saved));
       }
     } catch {
-      // Ignorer si non disponible
+      // Ignorer
     }
   }, []);
 
@@ -103,6 +125,20 @@ export default function NewChantierWizardPage() {
     d.setMonth(d.getMonth() + (Number(durationMonths) || 12));
     return d.toISOString().slice(0, 10);
   }, [startDate, durationMonths]);
+
+  // Gérer le téléchargement / sélection d'une image locale
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setCoverImage(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Appliquer un template de lot prédéfini
   const applyTemplate = (templateKey: 'PROMOTION_IMMOBILIERE' | 'VILLA_MAISON' | 'VRD_LOTISSEMENT') => {
@@ -119,18 +155,14 @@ export default function NewChantierWizardPage() {
     setLots(generatedLots);
     setNewLotCode(String(generatedLots.length + 1).padStart(2, '0'));
 
-    // Ajuster aussi l'image et le programme si pertinent
     if (templateKey === 'VRD_LOTISSEMENT') {
       setProgrammeType('VRD_LOTISSEMENT');
-      setCoverImage('https://images.unsplash.com/photo-1584463623578-30623f990a42?auto=format&fit=crop&w=800&q=80');
       if (!name) setName('Aménagement & VRD Lotissement El Djazair');
     } else if (templateKey === 'VILLA_MAISON') {
       setProgrammeType('VILLA_INDIVIDUELLE');
-      setCoverImage('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80');
       if (!name) setName('Construction Villa Contemporaine R+2');
     } else {
       setProgrammeType('PROMOTION_PRIVEE');
-      setCoverImage('https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80');
       if (!name) setName('Résidence Promotionnelle Haut Standing');
     }
   };
@@ -186,7 +218,6 @@ export default function NewChantierWizardPage() {
       openObservations: 0,
     };
     setLots([...lots, addedLot]);
-    setNewLotName('');
     setNewLotCompany('');
     setNewLotManager('');
     setNewLotPhone('+213 ');
@@ -226,11 +257,43 @@ export default function NewChantierWizardPage() {
 
     addChantier(created);
 
-    // Si invitations directes activées, préremplir l'annuaire pour ce chantier
-    if (sendDirectInvites) {
-      try {
-        const inviteMap: Record<string, { status: string; sentDate: string; channel: string }> = {};
-        const today = new Date().toISOString().slice(0, 10);
+    // Préremplir l'annuaire pour ce chantier avec les invitations
+    try {
+      const inviteMap: Record<string, { status: string; sentDate: string; channel: string }> = {};
+      const today = new Date().toISOString().slice(0, 10);
+
+      // 1. Invitations Organismes de Contrôle (CTC, BET, MOE, HSE)
+      if (inviteCtc) {
+        inviteMap[`int-ctc-${newChantierId}`] = {
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: 'EMAIL',
+        };
+      }
+      if (inviteBet) {
+        inviteMap[`int-bet-${newChantierId}`] = {
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: 'EMAIL',
+        };
+      }
+      if (inviteMoe) {
+        inviteMap[`int-moe-${newChantierId}`] = {
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: 'EMAIL',
+        };
+      }
+      if (inviteHse) {
+        inviteMap[`int-hse-${newChantierId}`] = {
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: 'SMS',
+        };
+      }
+
+      // 2. Invitations Sous-traitants / Lots
+      if (sendDirectInvites) {
         lots.forEach((lot) => {
           inviteMap[`int-lot-${newChantierId}-${lot.id}`] = {
             status: 'EN_ATTENTE',
@@ -238,10 +301,11 @@ export default function NewChantierWizardPage() {
             channel: autoInviteChannel === 'BOTH' ? 'EMAIL' : autoInviteChannel,
           };
         });
-        localStorage.setItem(`observa_invitations_${newChantierId}`, JSON.stringify(inviteMap));
-      } catch (e) {
-        console.error(e);
       }
+
+      localStorage.setItem(`observa_invitations_${newChantierId}`, JSON.stringify(inviteMap));
+    } catch (e) {
+      console.error(e);
     }
 
     router.push(`/observations`);
@@ -273,7 +337,7 @@ export default function NewChantierWizardPage() {
       <div className="grid grid-cols-4 gap-2">
         {[
           { num: 1, label: 'Général & Planning' },
-          { num: 2, label: 'CTC & BET' },
+          { num: 2, label: 'CTC, BET & HSE' },
           { num: 3, label: 'Lots Techniques' },
           { num: 4, label: 'Invitations & Activer' },
         ].map((s) => (
@@ -286,13 +350,13 @@ export default function NewChantierWizardPage() {
         ))}
       </div>
 
-      {/* ================= ÉTAPE 1 : Infos Générales, Planning & Image ================= */}
+      {/* ================= ÉTAPE 1 : Infos Générales, Planning & Bouton Ajouter une Image ================= */}
       {step === 1 && (
         <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-5">
           <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <Building2 className="w-5 h-5 text-primary" />
             <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
-              1. Identité, Planning & Couverture du Chantier
+              1. Identité, Planning & Photo de Couverture
             </h2>
           </div>
 
@@ -389,7 +453,7 @@ export default function NewChantierWizardPage() {
               </div>
             </div>
 
-            {/* --- NOUVEAUTÉ : Planning Chantier (Date de début + Durée) --- */}
+            {/* Planning Chantier (Date de début + Durée) */}
             <div className="p-4 bg-orange-50/50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-xl space-y-3">
               <div className="flex items-center gap-2 text-primary font-display font-extrabold text-xs uppercase tracking-wide">
                 <Calendar className="w-4 h-4" />
@@ -434,67 +498,46 @@ export default function NewChantierWizardPage() {
               </div>
             </div>
 
-            {/* --- NOUVEAUTÉ : Image de Couverture du Chantier --- */}
-            <div className="space-y-2">
-              <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            {/* --- BOUTON AJOUTER UNE IMAGE (PAS DE CHAMP URL) --- */}
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-3">
+              <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
                 <ImageIcon className="w-4 h-4 text-primary" />
-                <span>Photo / Image de Couverture du Chantier</span>
+                <span>Photo de Couverture du Chantier</span>
               </label>
 
-              <div className="flex flex-col sm:flex-row gap-3 items-center">
-                <div className="w-full sm:w-36 h-24 rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800">
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-full sm:w-44 h-28 rounded-xl overflow-hidden border-2 border-slate-300 dark:border-slate-600 shrink-0 bg-slate-200 dark:bg-slate-700 shadow-xs relative group">
                   <img
                     src={coverImage}
                     alt="Aperçu couverture"
                     className="w-full h-full object-cover"
                   />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-[11px] font-bold">
+                    Aperçu actuel
+                  </div>
                 </div>
 
                 <div className="flex-1 w-full space-y-2">
                   <input
-                    type="text"
-                    value={coverImage}
-                    onChange={(e) => setCoverImage(e.target.value)}
-                    placeholder="URL de l'image (ou choisir ci-dessous)"
-                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white text-xs font-mono"
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleImageUpload}
+                    accept="image/*"
+                    className="hidden"
                   />
-                  {/* Sélecteurs rapides d'images adaptées */}
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase">Photos types :</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCoverImage(
-                          'https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80'
-                        )
-                      }
-                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
-                    >
-                      🏢 Immeuble
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCoverImage(
-                          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80'
-                        )
-                      }
-                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
-                    >
-                      🏡 Villa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCoverImage(
-                          'https://images.unsplash.com/photo-1584463623578-30623f990a42?auto=format&fit=crop&w=800&q=80'
-                        )
-                      }
-                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
-                    >
-                      🚜 VRD / Terrain
-                    </button>
-                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full sm:w-auto h-11 px-5 bg-primary hover:bg-primary-hover active:scale-95 text-white font-display font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Ajouter une Image depuis l’appareil</span>
+                  </button>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Sélectionnez une photo de votre galerie de téléphone ou ordinateur (JPG, PNG). Aucune saisie d’URL requise.
+                  </p>
                 </div>
               </div>
             </div>
@@ -505,73 +548,259 @@ export default function NewChantierWizardPage() {
             onClick={() => setStep(2)}
             className="w-full h-12 bg-primary hover:bg-primary-hover text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
           >
-            <span>Suivant : Contrôle CTC & BET</span>
+            <span>Suivant : Contrôle CTC, BET & HSE</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </section>
       )}
 
-      {/* ================= ÉTAPE 2 : CTC, BET & Sécurité HSE ================= */}
+      {/* ================= ÉTAPE 2 : CTC, BET & Sécurité HSE avec Possibilité d'Invitations ================= */}
       {step === 2 && (
-        <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
-              2. Organismes de Contrôle CTC, BET & HSE
-            </h2>
+        <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-5">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+                2. Organismes de Contrôle CTC, BET & HSE (Invitations Directes)
+              </h2>
+            </div>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Organisme National de Contrôle Technique (CTC)
-              </label>
-              <input
-                type="text"
-                value={ctcBureau}
-                onChange={(e) => setCtcBureau(e.target.value)}
-                placeholder="Ex: CTC Centre Agence Bab Ezzouar, CTC Ouest..."
-                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Renseignez les coordonnées pour envoyer immédiatement une invitation d’accès au registre et suivi de chantier aux organismes partenaires :
+          </p>
+
+          <div className="space-y-4 text-xs">
+            {/* 1. Organisme CTC */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Organisme National de Contrôle Technique (CTC)</span>
+                </span>
+                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px] text-emerald-700 dark:text-emerald-400">
+                  <input
+                    type="checkbox"
+                    checked={inviteCtc}
+                    onChange={(e) => setInviteCtc(e.target.checked)}
+                    className="w-4 h-4 rounded text-primary focus:ring-primary"
+                  />
+                  <span>Inviter le CTC</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={ctcBureau}
+                  onChange={(e) => setCtcBureau(e.target.value)}
+                  placeholder="Agence CTC (ex: CTC Centre Bab Ezzouar)"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                />
+                <input
+                  type="text"
+                  value={ctcContact}
+                  onChange={(e) => setCtcContact(e.target.value)}
+                  placeholder="Ingénieur CTC Référent"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                />
+              </div>
+
+              {inviteCtc && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={ctcEmail}
+                      onChange={(e) => setCtcEmail(e.target.value)}
+                      placeholder="Email officiel CTC pour PV"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="tel"
+                      value={ctcPhone}
+                      onChange={(e) => setCtcPhone(e.target.value)}
+                      placeholder="Mobile (+213...)"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Bureau d’Études Techniques (BET Structures & Fluides)
-              </label>
-              <input
-                type="text"
-                value={betBureau}
-                onChange={(e) => setBetBureau(e.target.value)}
-                placeholder="Ex: BET Safir Ingénierie, BET Civil..."
-                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+            {/* 2. Bureau BET */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span>Bureau d’Études Techniques (BET Structures & Fluides)</span>
+                </span>
+                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px] text-blue-700 dark:text-blue-400">
+                  <input
+                    type="checkbox"
+                    checked={inviteBet}
+                    onChange={(e) => setInviteBet(e.target.checked)}
+                    className="w-4 h-4 rounded text-primary focus:ring-primary"
+                  />
+                  <span>Inviter le BET</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={betBureau}
+                  onChange={(e) => setBetBureau(e.target.value)}
+                  placeholder="Nom du Bureau BET"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                />
+                <input
+                  type="text"
+                  value={betContact}
+                  onChange={(e) => setBetContact(e.target.value)}
+                  placeholder="Ingénieur Calculateur BET"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                />
+              </div>
+
+              {inviteBet && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={betEmail}
+                      onChange={(e) => setBetEmail(e.target.value)}
+                      placeholder="Email Pro BET"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="tel"
+                      value={betPhone}
+                      onChange={(e) => setBetPhone(e.target.value)}
+                      placeholder="Téléphone (+213...)"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Maîtrise d’Œuvre (MOE / Architecte de suivi)
-              </label>
-              <input
-                type="text"
-                value={moeName}
-                onChange={(e) => setMoeName(e.target.value)}
-                placeholder="Ex: Cabinet ARCHI-DZ..."
-                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+            {/* 3. Maîtrise d'Œuvre MOE */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                  <span>Maîtrise d’Œuvre (MOE / Architecte de suivi)</span>
+                </span>
+                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px] text-purple-700 dark:text-purple-400">
+                  <input
+                    type="checkbox"
+                    checked={inviteMoe}
+                    onChange={(e) => setInviteMoe(e.target.checked)}
+                    className="w-4 h-4 rounded text-primary focus:ring-primary"
+                  />
+                  <span>Inviter la MOE</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={moeName}
+                  onChange={(e) => setMoeName(e.target.value)}
+                  placeholder="Cabinet d’Architecture MOE"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                />
+                <input
+                  type="text"
+                  value={moeContact}
+                  onChange={(e) => setMoeContact(e.target.value)}
+                  placeholder="Architecte en chef de chantier"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+                />
+              </div>
+
+              {inviteMoe && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={moeEmail}
+                      onChange={(e) => setMoeEmail(e.target.value)}
+                      placeholder="Email du Cabinet"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="tel"
+                      value={moePhone}
+                      onChange={(e) => setMoePhone(e.target.value)}
+                      placeholder="Téléphone (+213...)"
+                      className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                    />
+                    <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                Responsable Sécurité de Chantier (HSE)
-              </label>
-              <input
-                type="text"
-                value={hseManager}
-                onChange={(e) => setHseManager(e.target.value)}
-                placeholder="Ex: Ing. Abdelkader Zenati..."
-                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+            {/* 4. Responsable Sécurité HSE */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-slate-900 dark:text-white uppercase flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-red-500" />
+                  <span>Responsable Sécurité & HSE Chantier</span>
+                </span>
+                <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px] text-red-700 dark:text-red-400">
+                  <input
+                    type="checkbox"
+                    checked={inviteHse}
+                    onChange={(e) => setInviteHse(e.target.checked)}
+                    className="w-4 h-4 rounded text-primary focus:ring-primary"
+                  />
+                  <span>Inviter le Responsable HSE</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={hseManager}
+                  onChange={(e) => setHseManager(e.target.value)}
+                  placeholder="Nom de l'Ingénieur HSE"
+                  className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                />
+                <div className="relative">
+                  <input
+                    type="tel"
+                    value={hsePhone}
+                    onChange={(e) => setHsePhone(e.target.value)}
+                    placeholder="Mobile HSE (+213...)"
+                    className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  />
+                  <Smartphone className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                </div>
+                <div className="relative">
+                  <input
+                    type="email"
+                    value={hseEmail}
+                    onChange={(e) => setHseEmail(e.target.value)}
+                    placeholder="Email HSE"
+                    className="w-full h-10 pl-8 pr-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white"
+                  />
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3" />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -595,14 +824,14 @@ export default function NewChantierWizardPage() {
         </section>
       )}
 
-      {/* ================= ÉTAPE 3 : Lots Techniques & Templates ================= */}
+      {/* ================= ÉTAPE 3 : Lots Techniques & Liste Déroulante des Lots ================= */}
       {step === 3 && (
         <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
             <div className="flex items-center gap-2">
               <Layers className="w-5 h-5 text-primary" />
               <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
-                3. Corps d’État & Entreprises ({lots.length} lots)
+                3. Corps d’État & Entreprises ({lots.length} lots configurés)
               </h2>
             </div>
 
@@ -620,11 +849,10 @@ export default function NewChantierWizardPage() {
           {/* SÉLECTEUR DE STRUCTURES / TEMPLATES TYPES (VRD, Villa, Promotion) */}
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
             <span className="font-extrabold uppercase text-[10px] text-slate-500 dark:text-slate-400 tracking-wider block">
-              ⚡ Appliquer une structure de lot prédéfinie pour ce type de chantier :
+              ⚡ Remplir automatiquement avec les lots types algériens :
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {/* Option VRD */}
               <button
                 type="button"
                 onClick={() => applyTemplate('VRD_LOTISSEMENT')}
@@ -639,7 +867,6 @@ export default function NewChantierWizardPage() {
                 </p>
               </button>
 
-              {/* Option Maison / Villa */}
               <button
                 type="button"
                 onClick={() => applyTemplate('VILLA_MAISON')}
@@ -654,7 +881,6 @@ export default function NewChantierWizardPage() {
                 </p>
               </button>
 
-              {/* Option Promotion Immobilière */}
               <button
                 type="button"
                 onClick={() => applyTemplate('PROMOTION_IMMOBILIERE')}
@@ -690,7 +916,7 @@ export default function NewChantierWizardPage() {
 
           {/* Liste interactive des lots */}
           <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-            {lots.map((lot, index) => (
+            {lots.map((lot) => (
               <div
                 key={lot.id}
                 className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs shadow-xs"
@@ -720,31 +946,39 @@ export default function NewChantierWizardPage() {
             ))}
           </div>
 
-          {/* Formulaire ajout rapide de lot */}
+          {/* Formulaire d'ajout rapide avec LA LISTE DÉROULANTE DES LOTS */}
           <div className="p-4 bg-orange-50/60 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-xl space-y-2.5 text-xs">
             <span className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wide block">
-              + Ajouter un autre sous-traitant / lot manuellement
+              + Ajouter un autre corps d’état (depuis la liste officielle des lots)
             </span>
+
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <input
                 type="text"
-                placeholder="Code (ex: 10)"
+                placeholder="Code"
                 value={newLotCode}
                 onChange={(e) => setNewLotCode(e.target.value)}
                 className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
               />
-              <input
-                type="text"
-                placeholder="Nom du Lot (ex: Climatisation VRV)"
+
+              {/* LISTE DÉROULANTE OFFICIELLE DES LOTS */}
+              <select
                 value={newLotName}
                 onChange={(e) => setNewLotName(e.target.value)}
-                className="sm:col-span-3 h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
-              />
+                className="sm:col-span-3 h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold cursor-pointer"
+              >
+                {STANDARD_ALGERIAN_LOTS.map((lotItem) => (
+                  <option key={lotItem.code} value={lotItem.name}>
+                    Lot {lotItem.code} : {lotItem.name}
+                  </option>
+                ))}
+              </select>
             </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
-                placeholder="Raison Sociale Entreprise"
+                placeholder="Raison Sociale Entreprise *"
                 value={newLotCompany}
                 onChange={(e) => setNewLotCompany(e.target.value)}
                 className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
@@ -764,6 +998,7 @@ export default function NewChantierWizardPage() {
                 className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
               />
             </div>
+
             <button
               type="button"
               onClick={handleAddLot}
@@ -805,7 +1040,7 @@ export default function NewChantierWizardPage() {
               Prêt pour l’Activation du Chantier !
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Le planning est calé, les lots sont assignés et les invitations peuvent être envoyées directement aux entreprises.
+              Le planning est calé, les lots sont assignés et les invitations peuvent être envoyées directement aux entreprises et organismes de contrôle.
             </p>
           </div>
 
@@ -827,7 +1062,9 @@ export default function NewChantierWizardPage() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500 dark:text-slate-400">Contrôle CTC & BET :</span>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">{ctcBureau}</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                {ctcBureau} {inviteCtc ? '(Invité par Email)' : ''}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500 dark:text-slate-400">Lots & Sous-traitants :</span>
@@ -835,13 +1072,13 @@ export default function NewChantierWizardPage() {
             </div>
           </div>
 
-          {/* --- NOUVEAUTÉ : Option d'Envoi Direct des Invitations --- */}
+          {/* Option d'Envoi Direct des Invitations */}
           <div className="p-4 bg-orange-50/60 dark:bg-orange-950/20 border-2 border-primary/30 rounded-xl space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Send className="w-4 h-4 text-primary" />
                 <span className="font-display font-extrabold text-xs text-slate-900 dark:text-white uppercase tracking-wide">
-                  Inviter directement les entreprises à la création
+                  Inviter directement les sous-traitants à l'ouverture
                 </span>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
@@ -915,7 +1152,7 @@ export default function NewChantierWizardPage() {
               onClick={handleFinalSubmit}
               className="flex-2 h-14 bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-display font-extrabold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg transition-transform uppercase tracking-wider"
             >
-              <span>Activer & {sendDirectInvites ? 'Diffuser les Invitations' : 'Démarrer le Suivi'}</span>
+              <span>Activer & {sendDirectInvites || inviteCtc ? 'Diffuser les Invitations' : 'Démarrer le Suivi'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
