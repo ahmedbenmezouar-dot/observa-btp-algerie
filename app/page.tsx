@@ -309,16 +309,21 @@ export default function DashboardPage() {
                 <div className="relative h-32 bg-slate-800 flex items-end p-4">
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/60 to-transparent z-10" />
                   
-                  {/* Image de fond illustrative par projet */}
+                  {/* Image de fond illustrative par projet ou image personnalisée */}
                   <img
                     src={
-                      chantier.programmeType === 'AADL'
+                      chantier.coverImage ||
+                      (chantier.programmeType === 'AADL'
                         ? 'https://images.unsplash.com/photo-1541888946425-d0fbb1861593?auto=format&fit=crop&w=600&q=80'
+                        : chantier.programmeType === 'VILLA_INDIVIDUELLE'
+                        ? 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80'
+                        : chantier.programmeType === 'VRD_LOTISSEMENT'
+                        ? 'https://images.unsplash.com/photo-1584463623578-30623f990a42?auto=format&fit=crop&w=600&q=80'
                         : chantier.wilayaNumber === '31'
                         ? 'https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80'
                         : chantier.wilayaNumber === '25'
                         ? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80'
-                        : 'https://images.unsplash.com/photo-1590069261209-f8e9b8642343?auto=format&fit=crop&w=600&q=80'
+                        : 'https://images.unsplash.com/photo-1590069261209-f8e9b8642343?auto=format&fit=crop&w=600&q=80')
                     }
                     alt={chantier.name}
                     className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-300"
@@ -383,6 +388,14 @@ export default function DashboardPage() {
                         {chantier.activeObservationsCount} réserves à lever
                       </span>
                     </div>
+
+                    {/* Planning Début & Durée */}
+                    {chantier.startDate && (
+                      <div className="flex items-center justify-between text-[11px] bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-600">
+                        <span>📅 Début: {chantier.startDate}</span>
+                        <span>⏱️ {chantier.durationMonths || 12} mois</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions boutons */}

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../../context/AppContext';
 import { Chantier, Lot } from '../../../types';
+import { CHANTIER_TEMPLATES } from '../../../lib/lot-templates';
 import {
   Building2,
   MapPin,
@@ -15,6 +16,17 @@ import {
   Plus,
   Trash2,
   Sparkles,
+  Calendar,
+  Clock,
+  Image as ImageIcon,
+  Send,
+  Bookmark,
+  Check,
+  Smartphone,
+  Mail,
+  Home,
+  Truck,
+  Building,
 } from 'lucide-react';
 
 export default function NewChantierWizardPage() {
@@ -30,6 +42,13 @@ export default function NewChantierWizardPage() {
   const [wilayaNumber, setWilayaNumber] = useState('16');
   const [commune, setCommune] = useState('Bab Ezzouar');
   const [clientName, setClientName] = useState('SARL Promotion Immobilière El Djazair');
+  
+  // Nouveautés : Planning & Date de début & Durée & Image de couverture
+  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [durationMonths, setDurationMonths] = useState<number>(18);
+  const [coverImage, setCoverImage] = useState(
+    'https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80'
+  );
 
   // Étape 2 : CTC, BET & Sécurité HSE
   const [ctcBureau, setCtcBureau] = useState('CTC Centre - Organisme National de Contrôle');
@@ -38,57 +57,130 @@ export default function NewChantierWizardPage() {
   const [hseManager, setHseManager] = useState('Ing. Mohamed Tahar (Resp. Sécurité HSE)');
 
   // Étape 3 : Lots & Sous-traitants
-  const [lots, setLots] = useState<Lot[]>([
-    {
-      id: `lot-${Date.now()}-1`,
-      code: '01',
-      name: 'Gros Œuvre & Béton Armé',
-      companyName: 'SARL BTP El Moustakbal',
-      managerName: 'Karim Mansouri',
-      managerPhone: '+213 661 88 99 00',
-      color: '#F97316',
+  const [lots, setLots] = useState<Lot[]>(() => {
+    // Par défaut, charger le template de Promotion Immobilière
+    const promo = CHANTIER_TEMPLATES.PROMOTION_IMMOBILIERE.lots;
+    return promo.map((l, idx) => ({
+      ...l,
+      id: `lot-init-${idx + 1}`,
       totalObservations: 0,
       openObservations: 0,
-    },
-    {
-      id: `lot-${Date.now()}-2`,
-      code: '02',
-      name: 'Électricité Courants Forts / Faibles',
-      companyName: 'EURL Electro-Alger Câblage',
-      managerName: 'Nabil Toumi',
-      managerPhone: '+213 550 44 33 22',
-      color: '#2563EB',
-      totalObservations: 0,
-      openObservations: 0,
-    },
-    {
-      id: `lot-${Date.now()}-3`,
-      code: '03',
-      name: 'Plomberie & Fluides',
-      companyName: 'SARL Hydro-Fluides Algérie',
-      managerName: 'Tariq Benali',
-      managerPhone: '+213 660 77 11 22',
-      color: '#0D9488',
-      totalObservations: 0,
-      openObservations: 0,
-    },
-  ]);
+    }));
+  });
 
-  const [newLotCode, setNewLotCode] = useState('04');
-  const [newLotName, setNewLotName] = useState('Étanchéité & Isolation');
-  const [newLotCompany, setNewLotCompany] = useState('EURL Bat-Protect DZ');
-  const [newLotManager, setNewLotManager] = useState('Samir Larbi');
-  const [newLotPhone, setNewLotPhone] = useState('+213 770 12 34 56');
+  const [newLotCode, setNewLotCode] = useState('10');
+  const [newLotName, setNewLotName] = useState('');
+  const [newLotCompany, setNewLotCompany] = useState('');
+  const [newLotManager, setNewLotManager] = useState('');
+  const [newLotPhone, setNewLotPhone] = useState('+213 ');
+
+  // Sauvegarde structure personnalisée
+  const [savedStructures, setSavedStructures] = useState<{ id: string; name: string; lots: Lot[] }[]>([]);
+  const [customStructureName, setCustomStructureName] = useState('');
+  const [showSaveCustomModal, setShowSaveCustomModal] = useState(false);
+  const [structureSavedSuccess, setStructureSavedSuccess] = useState(false);
+
+  // Étape 4 : Invitations directes des sous-traitants
+  const [autoInviteChannel, setAutoInviteChannel] = useState<'SMS' | 'EMAIL' | 'BOTH'>('EMAIL');
+  const [sendDirectInvites, setSendDirectInvites] = useState(true);
+
+  // Charger les structures sauvegardées dans le localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('observa_saved_lot_structures');
+      if (saved) {
+        setSavedStructures(JSON.parse(saved));
+      }
+    } catch {
+      // Ignorer si non disponible
+    }
+  }, []);
+
+  // Calcul date estimée de fin
+  const estimatedEndDate = React.useMemo(() => {
+    if (!startDate) return '';
+    const d = new Date(startDate);
+    d.setMonth(d.getMonth() + (Number(durationMonths) || 12));
+    return d.toISOString().slice(0, 10);
+  }, [startDate, durationMonths]);
+
+  // Appliquer un template de lot prédéfini
+  const applyTemplate = (templateKey: 'PROMOTION_IMMOBILIERE' | 'VILLA_MAISON' | 'VRD_LOTISSEMENT') => {
+    const tmpl = CHANTIER_TEMPLATES[templateKey];
+    if (!tmpl) return;
+
+    const generatedLots: Lot[] = tmpl.lots.map((l, index) => ({
+      ...l,
+      id: `lot-${Date.now()}-${index}`,
+      totalObservations: 0,
+      openObservations: 0,
+    }));
+
+    setLots(generatedLots);
+    setNewLotCode(String(generatedLots.length + 1).padStart(2, '0'));
+
+    // Ajuster aussi l'image et le programme si pertinent
+    if (templateKey === 'VRD_LOTISSEMENT') {
+      setProgrammeType('VRD_LOTISSEMENT');
+      setCoverImage('https://images.unsplash.com/photo-1584463623578-30623f990a42?auto=format&fit=crop&w=800&q=80');
+      if (!name) setName('Aménagement & VRD Lotissement El Djazair');
+    } else if (templateKey === 'VILLA_MAISON') {
+      setProgrammeType('VILLA_INDIVIDUELLE');
+      setCoverImage('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80');
+      if (!name) setName('Construction Villa Contemporaine R+2');
+    } else {
+      setProgrammeType('PROMOTION_PRIVEE');
+      setCoverImage('https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80');
+      if (!name) setName('Résidence Promotionnelle Haut Standing');
+    }
+  };
+
+  // Sauvegarder la structure actuelle
+  const handleSaveCurrentStructure = () => {
+    if (!customStructureName.trim()) return;
+    const newStructure = {
+      id: `custom-struct-${Date.now()}`,
+      name: customStructureName.trim(),
+      lots: lots.map((l) => ({ ...l })),
+    };
+    const updated = [...savedStructures, newStructure];
+    setSavedStructures(updated);
+    try {
+      localStorage.setItem('observa_saved_lot_structures', JSON.stringify(updated));
+    } catch (e) {
+      console.error(e);
+    }
+    setStructureSavedSuccess(true);
+    setTimeout(() => {
+      setStructureSavedSuccess(false);
+      setShowSaveCustomModal(false);
+      setCustomStructureName('');
+    }, 1200);
+  };
+
+  // Charger une structure personnalisée
+  const handleLoadCustomStructure = (structId: string) => {
+    const found = savedStructures.find((s) => s.id === structId);
+    if (!found) return;
+    const loadedLots: Lot[] = found.lots.map((l, index) => ({
+      ...l,
+      id: `lot-loaded-${Date.now()}-${index}`,
+      totalObservations: 0,
+      openObservations: 0,
+    }));
+    setLots(loadedLots);
+    setNewLotCode(String(loadedLots.length + 1).padStart(2, '0'));
+  };
 
   const handleAddLot = () => {
     if (!newLotName.trim() || !newLotCompany.trim()) return;
     const addedLot: Lot = {
       id: `lot-${Date.now()}`,
-      code: newLotCode,
-      name: newLotName,
-      companyName: newLotCompany,
-      managerName: newLotManager || 'Responsable de lot',
-      managerPhone: newLotPhone || '+213 550 00 00 00',
+      code: newLotCode.trim() || String(lots.length + 1).padStart(2, '0'),
+      name: newLotName.trim(),
+      companyName: newLotCompany.trim(),
+      managerName: newLotManager.trim() || 'Responsable de lot',
+      managerPhone: newLotPhone.trim() || '+213 550 00 00 00',
       color: '#F97316',
       totalObservations: 0,
       openObservations: 0,
@@ -96,6 +188,9 @@ export default function NewChantierWizardPage() {
     setLots([...lots, addedLot]);
     setNewLotName('');
     setNewLotCompany('');
+    setNewLotManager('');
+    setNewLotPhone('+213 ');
+    setNewLotCode(String(lots.length + 2).padStart(2, '0'));
   };
 
   const handleRemoveLot = (id: string) => {
@@ -117,35 +212,58 @@ export default function NewChantierWizardPage() {
       ctcBureau,
       betBureau,
       hseManager,
-      progressPercent: 10,
+      progressPercent: 5,
       status: 'ACTIF',
       activeObservationsCount: 0,
       urgentHseCount: 0,
       lots,
       createdAt: new Date().toISOString(),
+      startDate,
+      durationMonths,
+      estimatedEndDate,
+      coverImage,
     };
 
     addChantier(created);
+
+    // Si invitations directes activées, préremplir l'annuaire pour ce chantier
+    if (sendDirectInvites) {
+      try {
+        const inviteMap: Record<string, { status: string; sentDate: string; channel: string }> = {};
+        const today = new Date().toISOString().slice(0, 10);
+        lots.forEach((lot) => {
+          inviteMap[`int-lot-${newChantierId}-${lot.id}`] = {
+            status: 'EN_ATTENTE',
+            sentDate: today,
+            channel: autoInviteChannel === 'BOTH' ? 'EMAIL' : autoInviteChannel,
+          };
+        });
+        localStorage.setItem(`observa_invitations_${newChantierId}`, JSON.stringify(inviteMap));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
     router.push(`/observations`);
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-20 animate-fadeIn">
+    <div className="max-w-3xl mx-auto space-y-6 pb-20 animate-fadeIn">
       {/* Header Wizard */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <button
             onClick={() => (step > 1 ? setStep(step - 1) : router.back())}
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-800 transition-colors"
+            className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-800 dark:text-slate-200 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="font-display font-extrabold text-xl text-slate-900 leading-tight">
+            <h1 className="font-display font-extrabold text-xl text-slate-900 dark:text-white leading-tight">
               Création & Mise en Service Chantier
             </h1>
-            <p className="text-xs text-slate-500 font-semibold mt-0.5">
-              Étape {step} sur 4 • Assistant rapide pour le BTP algérien
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+              Étape {step} sur 4 • Planning, Lots & Invitations Directes
             </p>
           </div>
         </div>
@@ -154,80 +272,85 @@ export default function NewChantierWizardPage() {
       {/* Stepper indicateur */}
       <div className="grid grid-cols-4 gap-2">
         {[
-          { num: 1, label: 'Général' },
+          { num: 1, label: 'Général & Planning' },
           { num: 2, label: 'CTC & BET' },
-          { num: 3, label: 'Lots' },
-          { num: 4, label: 'Activer' },
+          { num: 3, label: 'Lots Techniques' },
+          { num: 4, label: 'Invitations & Activer' },
         ].map((s) => (
           <div
             key={s.num}
             className={`h-2 rounded-full transition-all ${
-              step >= s.num ? 'bg-primary' : 'bg-slate-200'
+              step >= s.num ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-800'
             }`}
           />
         ))}
       </div>
 
-      {/* ÉTAPE 1 : Infos Générales & Wilaya */}
+      {/* ================= ÉTAPE 1 : Infos Générales, Planning & Image ================= */}
       {step === 1 && (
-        <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-industrial space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+        <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-5">
+          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <Building2 className="w-5 h-5 text-primary" />
-            <h2 className="font-display font-extrabold text-base text-slate-900">
-              1. Identité du Chantier & Localisation
+            <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+              1. Identité, Planning & Couverture du Chantier
             </h2>
           </div>
 
-          <div className="space-y-3 text-xs">
+          <div className="space-y-4 text-xs">
+            {/* Nom du Chantier */}
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Nom du Projet / Opération *
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Ex: Résidence Les Orangers, 800 Logements AADL..."
-                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="Ex: Résidence Les Orangers, 800 Logements AADL, Villa Sidi Fredj..."
+                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            {/* Type de Programme & Maître d'Ouvrage */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  Type de Programme
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Type de Programme BTP
                 </label>
                 <select
                   value={programmeType}
                   onChange={(e) => setProgrammeType(e.target.value as any)}
-                  className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                 >
-                  <option value="PROMOTION_PRIVEE">Promotion Privée</option>
-                  <option value="AADL">Programme AADL</option>
-                  <option value="LPP">Logement LPP / ENPI</option>
-                  <option value="EQUIPEMENT_PUBLIC">Équipement Public (DEP / Ministère)</option>
-                  <option value="INDUSTRIEL">Complexe Industriel</option>
+                  <option value="PROMOTION_PRIVEE">🏢 Promotion Immobilière Privée</option>
+                  <option value="VILLA_INDIVIDUELLE">🏡 Villa / Maison Individuelle</option>
+                  <option value="VRD_LOTISSEMENT">🚜 VRD / Lotissement Urbain</option>
+                  <option value="AADL">🇩🇿 Programme National AADL</option>
+                  <option value="LPP">🏢 Logement LPP / ENPI</option>
+                  <option value="EQUIPEMENT_PUBLIC">🏛️ Équipement Public (DEP / Hôpital / Université)</option>
+                  <option value="INDUSTRIEL">🏭 Complexe Industriel & Entrepôt</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  Maître d’Ouvrage (Client)
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Maître d’Ouvrage (Client / Promoteur)
                 </label>
                 <input
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  placeholder="Ex: AADL, ENPI, Promoteur..."
-                  className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="Ex: SARL Promotion El Djazair, Particulier..."
+                  className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            {/* Wilaya & Commune */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  Wilaya
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Wilaya (Algérie)
                 </label>
                 <select
                   value={wilayaNumber}
@@ -241,7 +364,7 @@ export default function NewChantierWizardPage() {
                     else if (num === '09') setWilaya('Blida');
                     else if (num === '19') setWilaya('Sétif');
                   }}
-                  className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="16">Alger (16)</option>
                   <option value="31">Oran (31)</option>
@@ -253,16 +376,126 @@ export default function NewChantierWizardPage() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
-                  Commune / Quartier
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Commune / Localisation Précise
                 </label>
                 <input
                   type="text"
                   value={commune}
                   onChange={(e) => setCommune(e.target.value)}
-                  placeholder="Ex: Bab Ezzouar, Sidi Abdellah..."
-                  className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="Ex: Bab Ezzouar, Sidi Abdellah, Dely Ibrahim..."
+                  className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold text-xs focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+              </div>
+            </div>
+
+            {/* --- NOUVEAUTÉ : Planning Chantier (Date de début + Durée) --- */}
+            <div className="p-4 bg-orange-50/50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-xl space-y-3">
+              <div className="flex items-center gap-2 text-primary font-display font-extrabold text-xs uppercase tracking-wide">
+                <Calendar className="w-4 h-4" />
+                <span>Planning Prévisionnel & Délais Contractuels</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Date de Début (ODS)
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Durée des Travaux (Mois)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="72"
+                    value={durationMonths}
+                    onChange={(e) => setDurationMonths(Number(e.target.value))}
+                    className="w-full h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Fin Estimée (Livraison)
+                  </label>
+                  <div className="h-10 px-3 bg-slate-100 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">
+                    📅 {estimatedEndDate}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* --- NOUVEAUTÉ : Image de Couverture du Chantier --- */}
+            <div className="space-y-2">
+              <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-primary" />
+                <span>Photo / Image de Couverture du Chantier</span>
+              </label>
+
+              <div className="flex flex-col sm:flex-row gap-3 items-center">
+                <div className="w-full sm:w-36 h-24 rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shrink-0 bg-slate-100 dark:bg-slate-800">
+                  <img
+                    src={coverImage}
+                    alt="Aperçu couverture"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="flex-1 w-full space-y-2">
+                  <input
+                    type="text"
+                    value={coverImage}
+                    onChange={(e) => setCoverImage(e.target.value)}
+                    placeholder="URL de l'image (ou choisir ci-dessous)"
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white text-xs font-mono"
+                  />
+                  {/* Sélecteurs rapides d'images adaptées */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] text-slate-400 font-bold uppercase">Photos types :</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCoverImage(
+                          'https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?auto=format&fit=crop&w=800&q=80'
+                        )
+                      }
+                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                    >
+                      🏢 Immeuble
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCoverImage(
+                          'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80'
+                        )
+                      }
+                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                    >
+                      🏡 Villa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCoverImage(
+                          'https://images.unsplash.com/photo-1584463623578-30623f990a42?auto=format&fit=crop&w=800&q=80'
+                        )
+                      }
+                      className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                    >
+                      🚜 VRD / Terrain
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -278,19 +511,19 @@ export default function NewChantierWizardPage() {
         </section>
       )}
 
-      {/* ÉTAPE 2 : CTC, BET & Sécurité HSE */}
+      {/* ================= ÉTAPE 2 : CTC, BET & Sécurité HSE ================= */}
       {step === 2 && (
-        <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-industrial space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+        <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
+          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <h2 className="font-display font-extrabold text-base text-slate-900">
+            <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
               2. Organismes de Contrôle CTC, BET & HSE
             </h2>
           </div>
 
           <div className="space-y-3 text-xs">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Organisme National de Contrôle Technique (CTC)
               </label>
               <input
@@ -298,12 +531,12 @@ export default function NewChantierWizardPage() {
                 value={ctcBureau}
                 onChange={(e) => setCtcBureau(e.target.value)}
                 placeholder="Ex: CTC Centre Agence Bab Ezzouar, CTC Ouest..."
-                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Bureau d’Études Techniques (BET Structures & Fluides)
               </label>
               <input
@@ -311,12 +544,12 @@ export default function NewChantierWizardPage() {
                 value={betBureau}
                 onChange={(e) => setBetBureau(e.target.value)}
                 placeholder="Ex: BET Safir Ingénierie, BET Civil..."
-                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Maîtrise d’Œuvre (MOE / Architecte de suivi)
               </label>
               <input
@@ -324,12 +557,12 @@ export default function NewChantierWizardPage() {
                 value={moeName}
                 onChange={(e) => setMoeName(e.target.value)}
                 placeholder="Ex: Cabinet ARCHI-DZ..."
-                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Responsable Sécurité de Chantier (HSE)
               </label>
               <input
@@ -337,7 +570,7 @@ export default function NewChantierWizardPage() {
                 value={hseManager}
                 onChange={(e) => setHseManager(e.target.value)}
                 placeholder="Ex: Ing. Abdelkader Zenati..."
-                className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
@@ -346,7 +579,7 @@ export default function NewChantierWizardPage() {
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="flex-1 h-12 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+              className="flex-1 h-12 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl"
             >
               Précédent
             </button>
@@ -362,40 +595,124 @@ export default function NewChantierWizardPage() {
         </section>
       )}
 
-      {/* ÉTAPE 3 : Lots Techniques & Sous-traitants */}
+      {/* ================= ÉTAPE 3 : Lots Techniques & Templates ================= */}
       {step === 3 && (
-        <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-industrial space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+        <section className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
             <div className="flex items-center gap-2">
               <Layers className="w-5 h-5 text-primary" />
-              <h2 className="font-display font-extrabold text-base text-slate-900">
-                3. Corps d’État & Entreprises ({lots.length})
+              <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+                3. Corps d’État & Entreprises ({lots.length} lots)
               </h2>
             </div>
+
+            {/* Bouton Sauvegarder ma structure */}
+            <button
+              type="button"
+              onClick={() => setShowSaveCustomModal(true)}
+              className="h-9 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs rounded-lg flex items-center gap-1.5 transition-all self-start sm:self-auto"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-primary" />
+              <span>Sauvegarder ma Structure de Lot</span>
+            </button>
           </div>
 
-          {/* Liste des lots configurés */}
-          <div className="space-y-2">
-            {lots.map((lot) => (
+          {/* SÉLECTEUR DE STRUCTURES / TEMPLATES TYPES (VRD, Villa, Promotion) */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+            <span className="font-extrabold uppercase text-[10px] text-slate-500 dark:text-slate-400 tracking-wider block">
+              ⚡ Appliquer une structure de lot prédéfinie pour ce type de chantier :
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Option VRD */}
+              <button
+                type="button"
+                onClick={() => applyTemplate('VRD_LOTISSEMENT')}
+                className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-primary bg-white dark:bg-slate-800 text-left transition-all group shadow-xs"
+              >
+                <div className="flex items-center gap-2 text-primary font-bold text-xs mb-1">
+                  <Truck className="w-4 h-4" />
+                  <span>VRD & Voirie</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+                  Terrassement, Assainissement, Eau, Enrobé, Sonelgaz, Fibre
+                </p>
+              </button>
+
+              {/* Option Maison / Villa */}
+              <button
+                type="button"
+                onClick={() => applyTemplate('VILLA_MAISON')}
+                className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-primary bg-white dark:bg-slate-800 text-left transition-all group shadow-xs"
+              >
+                <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs mb-1">
+                  <Home className="w-4 h-4" />
+                  <span>Maison / Villa</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+                  Gros œuvre, Domotique, Planchers, Piscine, BA13, Boiserie
+                </p>
+              </button>
+
+              {/* Option Promotion Immobilière */}
+              <button
+                type="button"
+                onClick={() => applyTemplate('PROMOTION_IMMOBILIERE')}
+                className="p-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-primary bg-white dark:bg-slate-800 text-left transition-all group shadow-xs"
+              >
+                <div className="flex items-center gap-2 text-blue-600 font-bold text-xs mb-1">
+                  <Building className="w-4 h-4" />
+                  <span>Promotion Immo</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
+                  Béton armé, Façades, Électricité, Ascenseurs, Sanitaire (9 lots)
+                </p>
+              </button>
+            </div>
+
+            {/* Structures personnalisées sauvegardées */}
+            {savedStructures.length > 0 && (
+              <div className="pt-2 flex items-center gap-2 flex-wrap text-xs">
+                <span className="text-[10px] font-bold text-slate-400 uppercase">Mes modèles sauvés :</span>
+                {savedStructures.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => handleLoadCustomStructure(st.id)}
+                    className="px-2.5 py-1 rounded-lg bg-orange-100 dark:bg-orange-950/60 text-orange-900 dark:text-orange-200 font-extrabold text-[11px] hover:bg-orange-200 border border-orange-300 dark:border-orange-800"
+                  >
+                    ★ {st.name} ({st.lots.length} lots)
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Liste interactive des lots */}
+          <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+            {lots.map((lot, index) => (
               <div
                 key={lot.id}
-                className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs"
+                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs shadow-xs"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center font-black">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center font-black text-xs shrink-0">
                     {lot.code}
                   </div>
-                  <div>
-                    <div className="font-bold text-slate-900">{lot.name}</div>
-                    <div className="text-slate-500">
-                      {lot.companyName} • {lot.managerName} ({lot.managerPhone})
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-slate-900 dark:text-white truncate">
+                      {lot.name}
+                    </div>
+                    <div className="text-slate-500 dark:text-slate-400 truncate text-[11px]">
+                      {lot.companyName} • <span className="font-semibold text-slate-700 dark:text-slate-300">{lot.managerName}</span> ({lot.managerPhone})
                     </div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleRemoveLot(lot.id)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors shrink-0"
+                  title="Supprimer ce lot"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -404,46 +721,53 @@ export default function NewChantierWizardPage() {
           </div>
 
           {/* Formulaire ajout rapide de lot */}
-          <div className="p-3.5 bg-orange-50/60 border border-orange-200 rounded-xl space-y-2.5 text-xs">
-            <span className="font-extrabold text-slate-900 uppercase tracking-wide block">
-              + Ajouter un sous-traitant / lot
+          <div className="p-4 bg-orange-50/60 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 rounded-xl space-y-2.5 text-xs">
+            <span className="font-extrabold text-slate-900 dark:text-white uppercase tracking-wide block">
+              + Ajouter un autre sous-traitant / lot manuellement
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <input
                 type="text"
-                placeholder="Code (ex: 04)"
+                placeholder="Code (ex: 10)"
                 value={newLotCode}
                 onChange={(e) => setNewLotCode(e.target.value)}
-                className="h-10 px-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
               />
               <input
                 type="text"
-                placeholder="Nom du Lot (ex: Menuiserie)"
+                placeholder="Nom du Lot (ex: Climatisation VRV)"
                 value={newLotName}
                 onChange={(e) => setNewLotName(e.target.value)}
-                className="h-10 px-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                className="sm:col-span-3 h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
                 placeholder="Raison Sociale Entreprise"
                 value={newLotCompany}
                 onChange={(e) => setNewLotCompany(e.target.value)}
-                className="h-10 px-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
+              />
+              <input
+                type="text"
+                placeholder="Nom du Responsable"
+                value={newLotManager}
+                onChange={(e) => setNewLotManager(e.target.value)}
+                className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
               />
               <input
                 type="text"
                 placeholder="Téléphone (+213...)"
                 value={newLotPhone}
                 onChange={(e) => setNewLotPhone(e.target.value)}
-                className="h-10 px-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold"
+                className="h-10 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-semibold"
               />
             </div>
             <button
               type="button"
               onClick={handleAddLot}
-              className="w-full h-10 bg-slate-900 hover:bg-slate-800 text-white font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all"
+              className="w-full h-10 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-extrabold rounded-lg flex items-center justify-center gap-1.5 transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Insérer ce lot</span>
@@ -454,7 +778,7 @@ export default function NewChantierWizardPage() {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="flex-1 h-12 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+              className="flex-1 h-12 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl"
             >
               Précédent
             </button>
@@ -463,53 +787,126 @@ export default function NewChantierWizardPage() {
               onClick={() => setStep(4)}
               className="flex-2 h-12 bg-primary hover:bg-primary-hover text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
             >
-              <span>Suivant : Mise en Service</span>
+              <span>Suivant : Invitations & Mise en Service</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </section>
       )}
 
-      {/* ÉTAPE 4 : Validation & Activation Immédiate */}
+      {/* ================= ÉTAPE 4 : Invitations Directes & Mise en Service ================= */}
       {step === 4 && (
-        <section className="bg-white p-6 rounded-2xl border border-slate-200 shadow-industrial space-y-5 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
-            <CheckCircle2 className="w-9 h-9" />
-          </div>
-
-          <div>
-            <h2 className="font-display font-extrabold text-xl text-slate-900">
-              Prêt pour l’Activation sur Chantier !
+        <section className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-6">
+          <div className="text-center space-y-2">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-sm">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <h2 className="font-display font-extrabold text-xl text-slate-900 dark:text-white">
+              Prêt pour l’Activation du Chantier !
             </h2>
-            <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-              Les fiches de réserves, le registre CTC et l’annuaire des sous-traitants sont configurés.
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Le planning est calé, les lots sont assignés et les invitations peuvent être envoyées directement aux entreprises.
             </p>
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-left space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Chantier :</span>
-              <span className="font-bold text-slate-900">{name || 'Projet Algérie'}</span>
+          {/* Synthèse Récapitulative */}
+          <div className="bg-slate-50 dark:bg-slate-800/80 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-700">
+              <span className="text-slate-500 dark:text-slate-400">Chantier :</span>
+              <span className="font-extrabold text-slate-900 dark:text-white text-sm">{name || 'Projet Algérie'}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Wilaya & Commune :</span>
-              <span className="font-bold text-slate-900">{wilaya} ({wilayaNumber}) • {commune}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500 dark:text-slate-400">Localisation :</span>
+              <span className="font-bold text-slate-900 dark:text-white">{wilaya} ({wilayaNumber}) • {commune}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Contrôle CTC :</span>
-              <span className="font-bold text-emerald-700">{ctcBureau}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500 dark:text-slate-400">Planning Contractuel :</span>
+              <span className="font-mono font-bold text-primary">
+                Début: {startDate} • Durée: {durationMonths} mois (Fin: {estimatedEndDate})
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Lots Techniques :</span>
-              <span className="font-bold text-slate-900">{lots.length} entreprises affiliées</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500 dark:text-slate-400">Contrôle CTC & BET :</span>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400">{ctcBureau}</span>
             </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500 dark:text-slate-400">Lots & Sous-traitants :</span>
+              <span className="font-bold text-slate-900 dark:text-white">{lots.length} entreprises affiliées</span>
+            </div>
+          </div>
+
+          {/* --- NOUVEAUTÉ : Option d'Envoi Direct des Invitations --- */}
+          <div className="p-4 bg-orange-50/60 dark:bg-orange-950/20 border-2 border-primary/30 rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Send className="w-4 h-4 text-primary" />
+                <span className="font-display font-extrabold text-xs text-slate-900 dark:text-white uppercase tracking-wide">
+                  Inviter directement les entreprises à la création
+                </span>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendDirectInvites}
+                  onChange={(e) => setSendDirectInvites(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
+            </div>
+
+            {sendDirectInvites && (
+              <div className="space-y-2 pt-2 border-t border-orange-200 dark:border-orange-900/50 text-xs">
+                <span className="font-bold text-slate-700 dark:text-slate-300 block">
+                  Canal de diffusion pour ces {lots.length} sous-traitants :
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAutoInviteChannel('EMAIL')}
+                    className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                      autoInviteChannel === 'EMAIL'
+                        ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 font-bold text-blue-900 dark:text-blue-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Mail className="w-4 h-4 text-blue-600 mb-1" />
+                    <span className="text-[11px]">Par Email Pro</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoInviteChannel('SMS')}
+                    className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                      autoInviteChannel === 'SMS'
+                        ? 'border-primary bg-orange-50 dark:bg-orange-950/60 font-bold text-orange-950 dark:text-orange-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Smartphone className="w-4 h-4 text-primary mb-1" />
+                    <span className="text-[11px]">Par SMS Direct</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoInviteChannel('BOTH')}
+                    className={`p-2 rounded-xl border flex flex-col items-center justify-center text-center transition-all ${
+                      autoInviteChannel === 'BOTH'
+                        ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 font-bold text-emerald-950 dark:text-emerald-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <Sparkles className="w-4 h-4 text-emerald-600 mb-1" />
+                    <span className="text-[11px]">Email + SMS</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setStep(3)}
-              className="flex-1 h-12 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+              className="flex-1 h-12 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl"
             >
               Modifier
             </button>
@@ -518,11 +915,64 @@ export default function NewChantierWizardPage() {
               onClick={handleFinalSubmit}
               className="flex-2 h-14 bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-display font-extrabold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg transition-transform uppercase tracking-wider"
             >
-              <Sparkles className="w-5 h-5" />
-              <span>METTRE EN SERVICE LE CHANTIER</span>
+              <span>Activer & {sendDirectInvites ? 'Diffuser les Invitations' : 'Démarrer le Suivi'}</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </section>
+      )}
+
+      {/* --- MODALE POUR SAUVEGARDER LA STRUCTURE DE LOT --- */}
+      {showSaveCustomModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-4">
+            <h3 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+              Sauvegarder ma Structure de Lots
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Enregistrez cette liste de {lots.length} lots pour la réutiliser en 1 clic sur vos futurs chantiers.
+            </p>
+
+            {structureSavedSuccess ? (
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-xl text-center space-y-2 text-xs font-bold">
+                <Check className="w-8 h-8 text-emerald-600 mx-auto" />
+                <div>Structure enregistrée avec succès dans vos modèles !</div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Nom du Modèle de Lot *
+                  </label>
+                  <input
+                    type="text"
+                    value={customStructureName}
+                    onChange={(e) => setCustomStructureName(e.target.value)}
+                    placeholder="Ex: Ma Structure Standard Logement, Mon Lotissement..."
+                    className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                  />
+                </div>
+
+                <div className="pt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSaveCustomModal(false)}
+                    className="flex-1 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentStructure}
+                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs shadow-sm"
+                  >
+                    Enregistrer le Modèle
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

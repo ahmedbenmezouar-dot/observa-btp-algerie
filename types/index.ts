@@ -117,7 +117,7 @@ export interface Chantier {
   id: string;
   code: string; // Ex: "CH-ALG-01"
   name: string;
-  programmeType: 'AADL' | 'LPP' | 'PROMOTION_PRIVEE' | 'EQUIPEMENT_PUBLIC' | 'INDUSTRIEL';
+  programmeType: 'AADL' | 'LPP' | 'PROMOTION_PRIVEE' | 'EQUIPEMENT_PUBLIC' | 'INDUSTRIEL' | 'VILLA_INDIVIDUELLE' | 'VRD_LOTISSEMENT';
   wilaya: string;
   wilayaNumber: string; // Ex: "16", "31", "25"
   commune: string;
@@ -132,6 +132,11 @@ export interface Chantier {
   urgentHseCount: number;
   lots: Lot[];
   createdAt: string;
+  // Planning & Médias
+  startDate?: string;
+  durationMonths?: number;
+  estimatedEndDate?: string;
+  coverImage?: string;
 }
 
 export interface OfflineQueueItem {

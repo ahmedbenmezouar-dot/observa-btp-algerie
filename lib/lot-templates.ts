@@ -1,0 +1,210 @@
+import { Lot } from '../types';
+
+export interface LotTemplate {
+  id: string;
+  name: string;
+  description: string;
+  lots: Omit<Lot, 'id' | 'totalObservations' | 'openObservations'>[];
+}
+
+export const CHANTIER_TEMPLATES: Record<string, LotTemplate> = {
+  PROMOTION_IMMOBILIERE: {
+    id: 'PROMOTION_IMMOBILIERE',
+    name: '🏢 Promotion Immobilière (R+5 à R+15)',
+    description: 'Structure complète pour immeuble d’habitation collectif, sous-sols et commerces',
+    lots: [
+      {
+        code: '01',
+        name: 'Terrassement, Fondations & Béton Armé',
+        companyName: 'SARL BTP El Moustakbal',
+        managerName: 'Karim Mansouri',
+        managerPhone: '+213 661 88 99 00',
+        color: '#F97316',
+      },
+      {
+        code: '02',
+        name: 'Maçonnerie, Briques & Cloisonnement',
+        companyName: 'EURL Bat-Briques DZ',
+        managerName: 'Farid Hamidi',
+        managerPhone: '+213 555 12 34 56',
+        color: '#EA580C',
+      },
+      {
+        code: '03',
+        name: 'Étanchéité Terrasses & Isolations Phonique/Thermique',
+        companyName: 'EURL Bat-Protect DZ',
+        managerName: 'Samir Larbi',
+        managerPhone: '+213 770 12 34 56',
+        color: '#D97706',
+      },
+      {
+        code: '04',
+        name: 'Électricité Courants Forts / Faibles & Interphonie',
+        companyName: 'EURL Electro-Alger Câblage',
+        managerName: 'Nabil Toumi',
+        managerPhone: '+213 550 44 33 22',
+        color: '#2563EB',
+      },
+      {
+        code: '05',
+        name: 'Plomberie Sanitaire, Évacuation & Gaz de Ville',
+        companyName: 'SARL Hydro-Fluides Algérie',
+        managerName: 'Tariq Benali',
+        managerPhone: '+213 660 77 11 22',
+        color: '#0D9488',
+      },
+      {
+        code: '06',
+        name: 'Revêtements Sols & Murs (Faïence, Dalle de Sol, Marbre)',
+        companyName: 'EURL Céramique & Déco Tipaza',
+        managerName: 'Amine Kaci',
+        managerPhone: '+213 561 22 33 44',
+        color: '#8B5CF6',
+      },
+      {
+        code: '07',
+        name: 'Menuiserie Aluminium / PVC & Double Vitrage',
+        companyName: 'SARL Vitr-Alu Mitidja',
+        managerName: 'Yacine Belkacem',
+        managerPhone: '+213 772 33 44 55',
+        color: '#0284C7',
+      },
+      {
+        code: '08',
+        name: 'Ascenseurs & Monte-Charges Normes CTC',
+        companyName: 'SARL Atlas Ascenseurs DZ',
+        managerName: 'Hocine Cherif',
+        managerPhone: '+213 551 99 88 77',
+        color: '#475569',
+      },
+      {
+        code: '09',
+        name: 'Enduits, Peinture & Finitions Façades Monocouche',
+        companyName: 'EURL Peinture Moderne Alger',
+        managerName: 'Rachid Benaissa',
+        managerPhone: '+213 662 44 55 66',
+        color: '#EC4899',
+      },
+    ],
+  },
+
+  VILLA_MAISON: {
+    id: 'VILLA_MAISON',
+    name: '🏡 Maison Individuelle / Villa Haut Standing',
+    description: 'Corps d’état adaptés pour villa privée (piscine, jardin, domotique, finitions)',
+    lots: [
+      {
+        code: '01',
+        name: 'Gros Œuvre, Dalles & Béton Banché',
+        companyName: 'SARL Villa Build Algérie',
+        managerName: 'Redouane Ziani',
+        managerPhone: '+213 661 33 44 55',
+        color: '#F97316',
+      },
+      {
+        code: '02',
+        name: 'Planchers Chauffants & Climatisation VRV',
+        companyName: 'EURL Confort Clim DZ',
+        managerName: 'Mehdi Boukhalfa',
+        managerPhone: '+213 550 77 88 99',
+        color: '#0D9488',
+      },
+      {
+        code: '03',
+        name: 'Électricité Domotique, Caméras & Alarme',
+        companyName: 'SARL Smart Home Alger',
+        managerName: 'Walid Sadek',
+        managerPhone: '+213 770 99 88 11',
+        color: '#2563EB',
+      },
+      {
+        code: '04',
+        name: 'Étanchéité Toiture-Terrasse & Piscine',
+        companyName: 'SARL Aquatech & Étanchéité',
+        managerName: 'Sofiane Larbi',
+        managerPhone: '+213 552 44 33 22',
+        color: '#0284C7',
+      },
+      {
+        code: '05',
+        name: 'Plâtrerie BA13, Faux-Plafonds & Décoration',
+        companyName: 'EURL Gypse & Décor',
+        managerName: 'Adel Merabet',
+        managerPhone: '+213 663 11 22 33',
+        color: '#8B5CF6',
+      },
+      {
+        code: '06',
+        name: 'Menuiserie Bois Massif & Portes Blindées',
+        companyName: 'Atelier Bois Noble DZ',
+        managerName: 'Kamel Haddad',
+        managerPhone: '+213 771 55 66 77',
+        color: '#D97706',
+      },
+      {
+        code: '07',
+        name: 'Aménagements Extérieurs, Clôture & Piscine',
+        companyName: 'SARL Espaces Verts & Pavage',
+        managerName: 'Fouad Belhadj',
+        managerPhone: '+213 560 88 77 66',
+        color: '#10B981',
+      },
+    ],
+  },
+
+  VRD_LOTISSEMENT: {
+    id: 'VRD_LOTISSEMENT',
+    name: '🚜 VRD, Lotissement & Aménagements Urbains',
+    description: 'Voiries, Réseaux Divers, Assainissement, Éclairage public, AEP, Fibre',
+    lots: [
+      {
+        code: '01',
+        name: 'Terrassement Général, Déblais/Remblais & Nivellement',
+        companyName: 'SARL Grands Travaux Publics Ouest',
+        managerName: 'Mourad Dahmani',
+        managerPhone: '+213 661 11 22 44',
+        color: '#F97316',
+      },
+      {
+        code: '02',
+        name: 'Assainissement, Canalisations EU/EP & Regards BVA',
+        companyName: 'EURL Tuyaux & Réseaux Mitidja',
+        managerName: 'Ali Cherfa',
+        managerPhone: '+213 550 12 34 78',
+        color: '#0D9488',
+      },
+      {
+        code: '03',
+        name: 'Réseau Eau Potable (AEP) & Poteaux Incendie',
+        companyName: 'SARL Eau Vivante Algérie',
+        managerName: 'Bilal Saadi',
+        managerPhone: '+213 770 44 55 66',
+        color: '#0284C7',
+      },
+      {
+        code: '04',
+        name: 'Voirie, Bordures T2/T3, Trottoirs & Enrobé à Chaud',
+        companyName: 'SARL Asphalte & Enrobés Centre',
+        managerName: 'Khaled Ghezali',
+        managerPhone: '+213 662 77 88 99',
+        color: '#475569',
+      },
+      {
+        code: '05',
+        name: 'Éclairage Public Solaire / Réseau & Postes Transfo Sonelgaz',
+        companyName: 'EURL Sonel-Élec Réseaux',
+        managerName: 'Mohamed Brahimi',
+        managerPhone: '+213 551 33 22 11',
+        color: '#EAB308',
+      },
+      {
+        code: '06',
+        name: 'Fourreaux Télécom, Fibre Optique Algérie Télécom & Gaz',
+        companyName: 'SARL Télécom Câbles Infra',
+        managerName: 'Slimane Loucif',
+        managerPhone: '+213 771 88 99 00',
+        color: '#2563EB',
+      },
+    ],
+  },
+};
