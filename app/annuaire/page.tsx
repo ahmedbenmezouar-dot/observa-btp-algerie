@@ -24,6 +24,8 @@ import {
   RefreshCw,
   Sparkles,
   Share2,
+  ClipboardPaste,
+  FileText,
 } from 'lucide-react';
 
 export type InvitationStatus = 'ACTIF' | 'EN_ATTENTE' | 'NON_INVITE';
@@ -51,12 +53,21 @@ export default function AnnuairePage() {
   // Gestion des statuts d'invitation persistés par chantier
   const [invitationMap, setInvitationMap] = useState<Record<string, { status: InvitationStatus; sentDate?: string; channel?: 'SMS' | 'WHATSAPP' | 'EMAIL' }>>({});
 
+  // Membres personnalisés ajoutés via import express ou formulaire
+  const [customMembers, setCustomMembers] = useState<IntervenantWithInvite[]>([]);
+
   // Modale Envoi Groupé
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [bulkModalTab, setBulkModalTab] = useState<'SELECT' | 'PASTE'>('SELECT');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkChannel, setBulkChannel] = useState<'SMS' | 'WHATSAPP' | 'EMAIL'>('SMS');
   const [isSendingBulk, setIsSendingBulk] = useState(false);
   const [bulkSuccessMessage, setBulkSuccessMessage] = useState('');
+
+  // Saisie en masse (Pasting multiple emails / phone numbers)
+  const [bulkPasteText, setBulkPasteText] = useState('');
+  const [bulkPasteDefaultRole, setBulkPasteDefaultRole] = useState('SOUS_TRAITANT');
+  const [bulkPasteDefaultCompany, setBulkPasteDefaultCompany] = useState('Entreprise Partenaire');
 
   // Modale Invitation Individuelle
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -66,10 +77,12 @@ export default function AnnuairePage() {
   const [invitePhone, setInvitePhone] = useState('+213 ');
   const [inviteSuccess, setInviteSuccess] = useState(false);
 
-  // Charger les statuts d'invitation depuis localStorage
+  // Charger les statuts et membres personnalisés depuis localStorage
   useEffect(() => {
     if (!activeChantier) return;
     const storageKey = `observa_invitations_${activeChantier.id}`;
+    const customKey = `observa_custom_members_${activeChantier.id}`;
+
     const saved = localStorage.getItem(storageKey);
     if (saved) {
       try {
@@ -78,7 +91,6 @@ export default function AnnuairePage() {
         setInvitationMap({});
       }
     } else {
-      // Données initiales réalistes pour chaque chantier
       const defaults: Record<string, { status: InvitationStatus; sentDate?: string; channel?: 'SMS' | 'WHATSAPP' | 'EMAIL' }> = {
         'int-moe': { status: 'ACTIF', sentDate: '2026-11-20', channel: 'EMAIL' },
         'int-ctc': { status: 'ACTIF', sentDate: '2026-11-22', channel: 'SMS' },
@@ -88,12 +100,29 @@ export default function AnnuairePage() {
       setInvitationMap(defaults);
       localStorage.setItem(storageKey, JSON.stringify(defaults));
     }
+
+    const savedCustom = localStorage.getItem(customKey);
+    if (savedCustom) {
+      try {
+        setCustomMembers(JSON.parse(savedCustom));
+      } catch {
+        setCustomMembers([]);
+      }
+    } else {
+      setCustomMembers([]);
+    }
   }, [activeChantier?.id]);
 
   const saveInvitationMap = (newMap: typeof invitationMap) => {
     if (!activeChantier) return;
     setInvitationMap(newMap);
     localStorage.setItem(`observa_invitations_${activeChantier.id}`, JSON.stringify(newMap));
+  };
+
+  const saveCustomMembers = (newMembers: IntervenantWithInvite[]) => {
+    if (!activeChantier) return;
+    setCustomMembers(newMembers);
+    localStorage.setItem(`observa_custom_members_${activeChantier.id}`, JSON.stringify(newMembers));
   };
 
   // Liste des intervenants du chantier actif
@@ -151,6 +180,7 @@ export default function AnnuairePage() {
         type: 'SOUS_TRAITANT',
         icon: Building2,
       })),
+      ...customMembers,
     ];
 
     return baseList.map((item) => {
@@ -162,7 +192,7 @@ export default function AnnuairePage() {
         channel: inviteData.channel,
       };
     });
-  }, [activeChantier, invitationMap]);
+  }, [activeChantier, invitationMap, customMembers]);
 
   // Filtrage
   const filtered = useMemo(() => {
@@ -171,7 +201,8 @@ export default function AnnuairePage() {
         i.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        i.phone.includes(searchQuery);
+        i.phone.includes(searchQuery) ||
+        i.email.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchStatus = filterStatus === 'ALL' || i.status === filterStatus;
 
@@ -183,6 +214,36 @@ export default function AnnuairePage() {
   const activeCount = intervenants.filter((i) => i.status === 'ACTIF').length;
   const pendingCount = intervenants.filter((i) => i.status === 'EN_ATTENTE').length;
   const uninvitedCount = intervenants.filter((i) => i.status === 'NON_INVITE').length;
+
+  // Analyse des numéros et emails collés en masse
+  const parsedPastedItems = useMemo(() => {
+    if (!bulkPasteText.trim()) return [];
+    // Découper par virgule, point-virgule, retour à la ligne ou espace
+    const tokens = bulkPasteText
+      .split(/[\n,;\t]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length > 3);
+
+    return tokens.map((token, idx) => {
+      const isEmail = token.includes('@');
+      let cleanPhone = token;
+      if (!isEmail) {
+        cleanPhone = token.replace(/[^0-9+]/g, '');
+        if (cleanPhone.startsWith('0')) {
+          cleanPhone = '+213 ' + cleanPhone.slice(1);
+        } else if (cleanPhone.startsWith('213')) {
+          cleanPhone = '+' + cleanPhone;
+        }
+      }
+
+      return {
+        id: `pasted-${idx}`,
+        raw: token,
+        isEmail,
+        value: cleanPhone,
+      };
+    });
+  }, [bulkPasteText]);
 
   // Sélection pour envoi groupé
   const handleToggleSelect = (id: string) => {
@@ -198,21 +259,22 @@ export default function AnnuairePage() {
     setSelectedIds(uninvitedIds);
   };
 
-  const handleOpenBulkModal = () => {
-    if (selectedIds.length === 0) {
+  const handleOpenBulkModal = (tab: 'SELECT' | 'PASTE' = 'SELECT') => {
+    setBulkModalTab(tab);
+    if (tab === 'SELECT' && selectedIds.length === 0) {
       handleSelectAllUninvited();
     }
     setBulkSuccessMessage('');
     setIsBulkModalOpen(true);
   };
 
-  // Envoi groupé d'invitations
+  // Envoi groupé d'invitations (Membres sélectionnés)
   const handleSendBulkInvitations = () => {
     if (selectedIds.length === 0) return;
 
     setIsSendingBulk(true);
     setTimeout(() => {
-      const newMap = { ...invitationMap };
+      const newMap: Record<string, { status: InvitationStatus; sentDate?: string; channel?: 'SMS' | 'WHATSAPP' | 'EMAIL' }> = { ...invitationMap };
       const today = new Date().toISOString().slice(0, 10);
 
       selectedIds.forEach((id) => {
@@ -235,6 +297,59 @@ export default function AnnuairePage() {
         setBulkSuccessMessage('');
       }, 1600);
     }, 1200);
+  };
+
+  // Envoi groupé depuis la liste collée (Import Express de numéros/emails)
+  const handleImportAndSendPasted = () => {
+    if (parsedPastedItems.length === 0) return;
+
+    setIsSendingBulk(true);
+    setTimeout(() => {
+      const today = new Date().toISOString().slice(0, 10);
+      const newAddedMembers: IntervenantWithInvite[] = [];
+      const newMap: Record<string, { status: InvitationStatus; sentDate?: string; channel?: 'SMS' | 'WHATSAPP' | 'EMAIL' }> = { ...invitationMap };
+
+      parsedPastedItems.forEach((item, index) => {
+        const customId = `custom-import-${Date.now()}-${index}`;
+        const memberName = item.isEmail
+          ? item.value.split('@')[0]
+          : `Intervenant ${item.value.slice(-4)}`;
+
+        const newMember: IntervenantWithInvite = {
+          id: customId,
+          name: memberName,
+          role: bulkPasteDefaultRole === 'SOUS_TRAITANT' ? 'Sous-traitant / Équipe terrain' : 'Collaborateur Chantier',
+          company: bulkPasteDefaultCompany || 'Entreprise Partenaire',
+          phone: item.isEmail ? '+213 550 00 00 00' : item.value,
+          email: item.isEmail ? item.value : `contact.${index}@btp.dz`,
+          type: bulkPasteDefaultRole,
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: item.isEmail ? 'EMAIL' : bulkChannel,
+          icon: Building2,
+        };
+
+        newAddedMembers.push(newMember);
+        newMap[customId] = {
+          status: 'EN_ATTENTE',
+          sentDate: today,
+          channel: item.isEmail ? 'EMAIL' : bulkChannel,
+        };
+      });
+
+      saveCustomMembers([...customMembers, ...newAddedMembers]);
+      saveInvitationMap(newMap);
+      setIsSendingBulk(false);
+      setBulkSuccessMessage(
+        `✓ ${parsedPastedItems.length} contact(s) importé(s) et invité(s) en groupe avec succès !`
+      );
+
+      setTimeout(() => {
+        setIsBulkModalOpen(false);
+        setBulkPasteText('');
+        setBulkSuccessMessage('');
+      }, 1600);
+    }, 1300);
   };
 
   // Action individuelle : envoyer ou relancer
@@ -313,11 +428,20 @@ export default function AnnuairePage() {
           <div className="flex items-center gap-2 flex-wrap">
             {/* Bouton Envoi Groupé */}
             <button
-              onClick={handleOpenBulkModal}
+              onClick={() => handleOpenBulkModal('SELECT')}
               className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-display font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
             >
               <Send className="w-4 h-4" />
-              <span>Envoyer Invitations en Groupe</span>
+              <span>Inviter en Groupe</span>
+            </button>
+
+            {/* Bouton Coller des numéros/emails */}
+            <button
+              onClick={() => handleOpenBulkModal('PASTE')}
+              className="h-11 px-3.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all"
+            >
+              <ClipboardPaste className="w-4 h-4 text-orange-400" />
+              <span>Coller Numéros / Emails</span>
             </button>
 
             {/* Ajouter un intervenant */}
@@ -326,7 +450,7 @@ export default function AnnuairePage() {
               className="h-11 px-3.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
             >
               <UserPlus className="w-4 h-4" />
-              <span>+ Nouveau</span>
+              <span>+ Formulaire</span>
             </button>
           </div>
         </div>
@@ -377,7 +501,7 @@ export default function AnnuairePage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher intervenant, entreprise, téléphone, corps d’état..."
+              placeholder="Rechercher intervenant, entreprise, téléphone, email..."
               className="w-full h-11 pl-10 pr-4 bg-slate-50 text-slate-900 placeholder:text-slate-400 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
             />
           </div>
@@ -427,7 +551,7 @@ export default function AnnuairePage() {
         </div>
 
         {/* Barre de sélection rapide pour envoi en masse */}
-        <div className="flex items-center justify-between text-xs pt-1 px-1 text-slate-600">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs pt-1 px-1 gap-2 text-slate-600">
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -447,12 +571,21 @@ export default function AnnuairePage() {
             </label>
           </div>
 
-          <button
-            onClick={handleSelectAllUninvited}
-            className="text-primary font-bold hover:underline"
-          >
-            Sélectionner uniquement les non-invités / en attente ({uninvitedCount + pendingCount})
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleSelectAllUninvited}
+              className="text-primary font-bold hover:underline"
+            >
+              Cibler uniquement les non-invités ({uninvitedCount})
+            </button>
+            <button
+              onClick={() => handleOpenBulkModal('PASTE')}
+              className="text-slate-900 font-extrabold bg-orange-100 hover:bg-orange-200 px-2 py-0.5 rounded-lg flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Coller une liste</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -508,6 +641,10 @@ export default function AnnuairePage() {
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-semibold">Téléphone :</span>
                   <span className="font-mono font-bold text-slate-800">{item.phone}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-semibold">Email :</span>
+                  <span className="font-mono text-slate-700 truncate max-w-[180px]">{item.email}</span>
                 </div>
                 {item.sentDate && (
                   <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5 border-t border-slate-200">
@@ -595,10 +732,10 @@ export default function AnnuairePage() {
         </div>
       )}
 
-      {/* --- 4. MODALE ENVOI D'INVITATIONS EN GROUPE --- */}
+      {/* --- 4. MODALE ENVOI D'INVITATIONS EN GROUPE (AVEC ONGLET IMPORT EXPRESS DE NUMÉROS/EMAILS) --- */}
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl p-6 border border-slate-200 space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl p-6 border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-orange-100 text-primary flex items-center justify-center">
@@ -606,7 +743,7 @@ export default function AnnuairePage() {
                 </div>
                 <div>
                   <h3 className="font-display font-extrabold text-base text-slate-900">
-                    Diffusion Groupée des Invitations
+                    Invitations Groupées Chantier
                   </h3>
                   <p className="text-xs text-slate-500">
                     Chantier : <strong className="text-slate-800">{activeChantier?.name}</strong>
@@ -621,6 +758,33 @@ export default function AnnuairePage() {
               </button>
             </div>
 
+            {/* Deux Onglets dans la modale : Sélectionner l'équipe existante OU Coller une liste */}
+            <div className="flex border-b border-slate-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setBulkModalTab('SELECT')}
+                className={`flex-1 py-2.5 font-display font-bold border-b-2 text-center transition-all ${
+                  bulkModalTab === 'SELECT'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                1. Équipe Actuelle ({selectedIds.length} sélectionnés)
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkModalTab('PASTE')}
+                className={`flex-1 py-2.5 font-display font-bold border-b-2 text-center transition-all flex items-center justify-center gap-1.5 ${
+                  bulkModalTab === 'PASTE'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <ClipboardPaste className="w-4 h-4" />
+                <span>2. Coller Numéros / Emails</span>
+              </button>
+            </div>
+
             {bulkSuccessMessage ? (
               <div className="p-5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-center space-y-2">
                 <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
@@ -629,30 +793,110 @@ export default function AnnuairePage() {
               </div>
             ) : (
               <div className="space-y-4 text-xs">
-                {/* 1. Résumé des destinataires sélectionnés */}
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
-                  <div className="flex justify-between items-center">
-                    <span className="font-extrabold uppercase text-[10px] text-slate-500">
-                      Destinataires ciblés :
-                    </span>
-                    <span className="font-extrabold px-2 py-0.5 rounded-full bg-primary text-white text-[10px]">
-                      {selectedIds.length} sélectionné(s)
-                    </span>
+                {/* ONGLET 1 : Sélection de l'équipe existante */}
+                {bulkModalTab === 'SELECT' && (
+                  <div className="space-y-3">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+                      <div className="flex justify-between items-center">
+                        <span className="font-extrabold uppercase text-[10px] text-slate-500">
+                          Membres du chantier ciblés :
+                        </span>
+                        <span className="font-extrabold px-2 py-0.5 rounded-full bg-primary text-white text-[10px]">
+                          {selectedIds.length} sélectionné(s)
+                        </span>
+                      </div>
+                      <div className="max-h-28 overflow-y-auto space-y-1 pt-1 text-[11px]">
+                        {intervenants
+                          .filter((i) => selectedIds.includes(i.id))
+                          .map((i) => (
+                            <div key={i.id} className="flex justify-between text-slate-700 bg-white p-1.5 rounded border border-slate-100">
+                              <span className="font-semibold">{i.name} ({i.role})</span>
+                              <span className="font-mono text-slate-500">{i.phone}</span>
+                            </div>
+                          ))}
+                        {selectedIds.length === 0 && (
+                          <div className="text-slate-400 italic text-center py-2">
+                            Aucun membre sélectionné. Cochez les cases dans la liste ou utilisez le bouton "Cibler non-invités".
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div className="max-h-24 overflow-y-auto space-y-1 pt-1 text-[11px]">
-                    {intervenants
-                      .filter((i) => selectedIds.includes(i.id))
-                      .map((i) => (
-                        <div key={i.id} className="flex justify-between text-slate-700">
-                          <span className="font-semibold">{i.name} ({i.role})</span>
-                          <span className="font-mono text-slate-500">{i.phone}</span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
+                )}
 
-                {/* 2. Choix du canal d'envoi */}
-                <div className="space-y-1.5">
+                {/* ONGLET 2 : Coller / Saisir des Numéros ou Emails en Masse */}
+                {bulkModalTab === 'PASTE' && (
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="font-extrabold text-slate-800 uppercase text-[11px] block">
+                        Collez vos numéros de téléphone ou adresses email :
+                      </label>
+                      <p className="text-[11px] text-slate-500">
+                        Séparés par des virgules, points-virgules ou retours à la ligne (ex: 0550123456, 0661889900, chef@archi.dz).
+                      </p>
+                      <textarea
+                        rows={4}
+                        value={bulkPasteText}
+                        onChange={(e) => setBulkPasteText(e.target.value)}
+                        placeholder="Exemple :&#10;0550 12 34 56&#10;0661 88 99 00&#10;0770 33 22 11&#10;sous-traitant@batigec.dz"
+                        className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-primary outline-none"
+                      />
+                    </div>
+
+                    {/* Détection en temps réel */}
+                    {parsedPastedItems.length > 0 && (
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
+                        <div className="flex items-center justify-between text-emerald-900 font-extrabold text-xs">
+                          <span>✓ {parsedPastedItems.length} contact(s) valide(s) détecté(s) :</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                          {parsedPastedItems.map((item, idx) => (
+                            <span
+                              key={idx}
+                              className="px-2 py-0.5 bg-white border border-emerald-300 rounded text-emerald-800 text-[10px] font-mono font-bold"
+                            >
+                              {item.value}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Attribution Rôle & Entreprise pour ce lot importé */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Rôle par défaut
+                        </label>
+                        <select
+                          value={bulkPasteDefaultRole}
+                          onChange={(e) => setBulkPasteDefaultRole(e.target.value)}
+                          className="w-full h-9 px-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-semibold"
+                        >
+                          <option value="SOUS_TRAITANT">Sous-traitant / Ouvrier de lot</option>
+                          <option value="CHEF_CHANTIER">Chef de chantier / Conducteur</option>
+                          <option value="CTC_BET">Contrôleur CTC / Bureau d’études</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Entreprise / Groupe
+                        </label>
+                        <input
+                          type="text"
+                          value={bulkPasteDefaultCompany}
+                          onChange={(e) => setBulkPasteDefaultCompany(e.target.value)}
+                          placeholder="Ex: Équipes BTP Alger"
+                          className="w-full h-9 px-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 font-semibold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Choix du canal d'envoi */}
+                <div className="space-y-1.5 pt-1">
                   <label className="font-extrabold uppercase text-[10px] text-slate-600 block">
                     Canal de transmission en Algérie :
                   </label>
@@ -660,13 +904,13 @@ export default function AnnuairePage() {
                     <button
                       type="button"
                       onClick={() => setBulkChannel('SMS')}
-                      className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                      className={`p-2.5 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                         bulkChannel === 'SMS'
                           ? 'border-primary bg-orange-50/60 font-bold text-slate-900'
                           : 'border-slate-200 hover:bg-slate-50 text-slate-600'
                       }`}
                     >
-                      <Smartphone className="w-5 h-5 text-primary mb-1" />
+                      <Smartphone className="w-4 h-4 text-primary mb-1" />
                       <span>SMS Direct DZ</span>
                       <span className="text-[9px] text-slate-400">Mobilis/Djezzy</span>
                     </button>
@@ -674,43 +918,34 @@ export default function AnnuairePage() {
                     <button
                       type="button"
                       onClick={() => setBulkChannel('WHATSAPP')}
-                      className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                      className={`p-2.5 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                         bulkChannel === 'WHATSAPP'
                           ? 'border-emerald-600 bg-emerald-50/60 font-bold text-slate-900'
                           : 'border-slate-200 hover:bg-slate-50 text-slate-600'
                       }`}
                     >
-                      <MessageSquare className="w-5 h-5 text-emerald-600 mb-1" />
+                      <MessageSquare className="w-4 h-4 text-emerald-600 mb-1" />
                       <span>WhatsApp Pro</span>
-                      <span className="text-[9px] text-slate-400">Lien interactif</span>
+                      <span className="text-[9px] text-slate-400">Lien direct</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setBulkChannel('EMAIL')}
-                      className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
+                      className={`p-2.5 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                         bulkChannel === 'EMAIL'
                           ? 'border-blue-600 bg-blue-50/60 font-bold text-slate-900'
                           : 'border-slate-200 hover:bg-slate-50 text-slate-600'
                       }`}
                     >
-                      <Mail className="w-5 h-5 text-blue-600 mb-1" />
+                      <Mail className="w-4 h-4 text-blue-600 mb-1" />
                       <span>Email Officiel</span>
-                      <span className="text-[9px] text-slate-400">Convocation PV</span>
+                      <span className="text-[9px] text-slate-400">Accès PV</span>
                     </button>
                   </div>
                 </div>
 
-                {/* 3. Aperçu du message personnalisé */}
-                <div className="space-y-1">
-                  <label className="font-extrabold uppercase text-[10px] text-slate-600 block">
-                    Aperçu du message transmis :
-                  </label>
-                  <div className="p-3 bg-slate-900 text-slate-200 rounded-xl font-mono text-[11px] leading-relaxed">
-                    « [OBSERVA BTP] Bonjour. Vous êtes assigné au suivi des réserves sur le chantier <strong className="text-orange-400">{activeChantier?.name}</strong> ({activeChantier?.wilaya} {activeChantier?.wilayaNumber}). Cliquez sur ce lien pour accéder à votre espace terrain : <span className="underline text-blue-400">https://observa.dz/app?ref={activeChantier?.code}</span> »
-                  </div>
-                </div>
-
+                {/* Boutons d'Action selon l'onglet actif */}
                 <div className="pt-2 flex gap-2">
                   <button
                     type="button"
@@ -719,24 +954,46 @@ export default function AnnuairePage() {
                   >
                     Annuler
                   </button>
-                  <button
-                    type="button"
-                    disabled={isSendingBulk || selectedIds.length === 0}
-                    onClick={handleSendBulkInvitations}
-                    className="flex-2 h-12 rounded-xl bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-display font-extrabold text-xs shadow-md transition-all uppercase tracking-wider flex items-center justify-center gap-2"
-                  >
-                    {isSendingBulk ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Envoi en cours sur les réseaux...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        <span>Diffuser à {selectedIds.length} intervenant(s)</span>
-                      </>
-                    )}
-                  </button>
+
+                  {bulkModalTab === 'SELECT' ? (
+                    <button
+                      type="button"
+                      disabled={isSendingBulk || selectedIds.length === 0}
+                      onClick={handleSendBulkInvitations}
+                      className="flex-2 h-12 rounded-xl bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-display font-extrabold text-xs shadow-md transition-all uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {isSendingBulk ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Diffusion en cours...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Send className="w-4 h-4" />
+                          <span>Diffuser à {selectedIds.length} intervenant(s)</span>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isSendingBulk || parsedPastedItems.length === 0}
+                      onClick={handleImportAndSendPasted}
+                      className="flex-2 h-12 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-display font-extrabold text-xs shadow-md transition-all uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {isSendingBulk ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Import & Envoi...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-4 h-4 text-orange-400" />
+                          <span>Importer & Diffuser ({parsedPastedItems.length})</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -744,7 +1001,7 @@ export default function AnnuairePage() {
         </div>
       )}
 
-      {/* --- 5. MODALE AJOUT NOUVEL INTERVENANT --- */}
+      {/* --- 5. MODALE AJOUT NOUVEL INTERVENANT INDIVIDUEL --- */}
       {isInviteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 border border-slate-200 space-y-4">
@@ -764,6 +1021,32 @@ export default function AnnuairePage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const newCustomId = `custom-single-${Date.now()}`;
+                  const newMember: IntervenantWithInvite = {
+                    id: newCustomId,
+                    name: inviteName,
+                    role: inviteRole === 'SOUS_TRAITANT' ? 'Sous-traitant / Chef de Lot' : inviteRole,
+                    company: inviteCompany,
+                    phone: invitePhone,
+                    email: `contact@${inviteCompany.toLowerCase().replace(/[^a-z]/g, '')}.dz`,
+                    type: inviteRole,
+                    status: 'EN_ATTENTE',
+                    sentDate: new Date().toISOString().slice(0, 10),
+                    channel: 'SMS',
+                    icon: Building2,
+                  };
+
+                  saveCustomMembers([...customMembers, newMember]);
+                  const newMap: Record<string, { status: InvitationStatus; sentDate?: string; channel?: 'SMS' | 'WHATSAPP' | 'EMAIL' }> = {
+                    ...invitationMap,
+                    [newCustomId]: {
+                      status: 'EN_ATTENTE',
+                      sentDate: new Date().toISOString().slice(0, 10),
+                      channel: 'SMS',
+                    },
+                  };
+                  saveInvitationMap(newMap);
+
                   setInviteSuccess(true);
                   setTimeout(() => {
                     setInviteSuccess(false);
