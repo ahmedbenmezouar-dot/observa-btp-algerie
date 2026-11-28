@@ -146,6 +146,67 @@ const INITIAL_PLANS: SubscriptionPlanConfig[] = [
   },
 ];
 
+// Structure d'une permission système
+interface SystemPermissionDef {
+  id: string;
+  label: string;
+  category: 'SUPER_ADMIN' | 'PROJET' | 'TERRAIN' | 'CONTROLE';
+  description: string;
+}
+
+const SYSTEM_PERMISSIONS: SystemPermissionDef[] = [
+  { id: 'SUPER_ADMIN_ROOT', label: 'Accès Console Super Admin (/admin)', category: 'SUPER_ADMIN', description: 'Contrôle complet de la plateforme, gestion des Wilayas et serveurs' },
+  { id: 'MULTI_TENANT_MGMT', label: 'Validation & Gestion des Entreprises', category: 'SUPER_ADMIN', description: 'Activation, suspension et attribution de quotas chantiers' },
+  { id: 'BILLING_INVOICES', label: 'Facturation SaaS Algérie & Forfaits', category: 'SUPER_ADMIN', description: 'Gestion des packs, encaissement (BEA/CIB) et relances' },
+  { id: 'USER_IMPERSONATION', label: 'Impersonation (Incarner un compte)', category: 'SUPER_ADMIN', description: 'Connexion directe sans mot de passe pour support technique' },
+  { id: 'REFERENTIEL_CTC', label: 'Édition Normes CTC & 18 Lots BTP', category: 'SUPER_ADMIN', description: 'Mise à jour des règles DTR, CBA 93 et PVs contradictoires' },
+  { id: 'MANAGE_CHANTIERS', label: 'Création & Configuration des Chantiers', category: 'PROJET', description: 'Paramétrage initial, corps d’état et affectation des équipes' },
+  { id: 'JOURNAL_RESERVES', label: 'Rédaction Journal & Émission Réserves', category: 'TERRAIN', description: 'Saisie quotidienne, photos horodatées et météo sur site' },
+  { id: 'LEVER_RESERVES', label: 'Visa & Validation de Levée de réserves', category: 'CONTROLE', description: 'Contre-visite contradictoire et signature des fiches' },
+  { id: 'PROMOTION_VEFA', label: 'Module VEFA & Remise des Clés', category: 'PROJET', description: 'Suivi des acquéreurs, lots privatifs et équipements communs' },
+  { id: 'EXPORTS_PDF_EXCEL', label: 'Exports PVs contradictoires & Excel', category: 'PROJET', description: 'Génération instantanée des documents officiels BTP' },
+];
+
+const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  SUPER_ADMIN: [
+    'SUPER_ADMIN_ROOT',
+    'MULTI_TENANT_MGMT',
+    'BILLING_INVOICES',
+    'USER_IMPERSONATION',
+    'REFERENTIEL_CTC',
+    'MANAGE_CHANTIERS',
+    'JOURNAL_RESERVES',
+    'LEVER_RESERVES',
+    'PROMOTION_VEFA',
+    'EXPORTS_PDF_EXCEL',
+  ],
+  ADMIN: [
+    'MANAGE_CHANTIERS',
+    'JOURNAL_RESERVES',
+    'LEVER_RESERVES',
+    'PROMOTION_VEFA',
+    'EXPORTS_PDF_EXCEL',
+  ],
+  CHEF_CHANTIER: [
+    'JOURNAL_RESERVES',
+    'LEVER_RESERVES',
+    'EXPORTS_PDF_EXCEL',
+  ],
+  MOE: [
+    'JOURNAL_RESERVES',
+    'LEVER_RESERVES',
+    'EXPORTS_PDF_EXCEL',
+  ],
+  CTC_BET: [
+    'JOURNAL_RESERVES',
+    'LEVER_RESERVES',
+    'EXPORTS_PDF_EXCEL',
+  ],
+  SOUS_TRAITANT: [
+    'JOURNAL_RESERVES',
+  ],
+};
+
 export default function SuperAdminPage() {
   const { currentUser, switchUser, chantiers } = useApp();
 
@@ -222,6 +283,14 @@ export default function SuperAdminPage() {
   const [userFormCompany, setUserFormCompany] = useState('');
   const [userFormWilaya, setUserFormWilaya] = useState('Alger (16)');
   const [userFormRole, setUserFormRole] = useState<UserRole>('CHEF_CHANTIER');
+  const [userFormPermissions, setUserFormPermissions] = useState<string[]>(
+    DEFAULT_ROLE_PERMISSIONS['CHEF_CHANTIER']
+  );
+
+  const handleRoleChange = (role: UserRole) => {
+    setUserFormRole(role);
+    setUserFormPermissions(DEFAULT_ROLE_PERMISSIONS[role] || []);
+  };
 
   // Modale Lot Technique
   const [showLotModal, setShowLotModal] = useState(false);
@@ -240,6 +309,9 @@ export default function SuperAdminPage() {
   const [planFormUsers, setPlanFormUsers] = useState(15);
   const [planFormFeaturesText, setPlanFormFeaturesText] = useState('');
   const [planFormPopular, setPlanFormPopular] = useState(false);
+
+  // Affichage Matrice Rôles & Permissions
+  const [showPermissionsMatrix, setShowPermissionsMatrix] = useState(false);
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1066,12 +1138,12 @@ export default function SuperAdminPage() {
             </div>
           </div>
 
-          {/* Filtres par Statut d'Abonnement (Toutes, Payantes Actives, Gratuit / Essai, En Attente, Suspendues) */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+          {/* Filtres par Statut d'Abonnement (Adapté Mobile sans défilement horizontal) */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <button
               type="button"
               onClick={() => setFilterBillingStatus('TOUS')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
                 filterBillingStatus === 'TOUS'
                   ? 'bg-purple-600 text-white shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-750'
@@ -1086,7 +1158,7 @@ export default function SuperAdminPage() {
             <button
               type="button"
               onClick={() => setFilterBillingStatus('PAYANT_ACTIF')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
                 filterBillingStatus === 'PAYANT_ACTIF'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
@@ -1101,7 +1173,7 @@ export default function SuperAdminPage() {
             <button
               type="button"
               onClick={() => setFilterBillingStatus('GRATUIT_ESSAI')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
                 filterBillingStatus === 'GRATUIT_ESSAI'
                   ? 'bg-amber-600 text-white shadow-xs'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50'
@@ -1116,7 +1188,7 @@ export default function SuperAdminPage() {
             <button
               type="button"
               onClick={() => setFilterBillingStatus('EN_ATTENTE')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
                 filterBillingStatus === 'EN_ATTENTE'
                   ? 'bg-blue-600 text-white shadow-xs'
                   : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
@@ -1131,7 +1203,7 @@ export default function SuperAdminPage() {
             <button
               type="button"
               onClick={() => setFilterBillingStatus('SUSPENDU')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all flex items-center gap-1.5 ${
                 filterBillingStatus === 'SUSPENDU'
                   ? 'bg-red-600 text-white shadow-xs'
                   : 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50'
@@ -1208,7 +1280,17 @@ export default function SuperAdminPage() {
                   </span>
                 </div>
 
-                <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-750">
+                <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1.5 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-750">
+                  <div className="flex justify-between items-center pb-1.5 border-b border-slate-100 dark:border-slate-700">
+                    <span className="text-slate-400 font-bold">Abonnement BTP :</span>
+                    <span className="font-black text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/80 px-2 py-0.5 rounded-md text-[11px] border border-purple-200/50 dark:border-purple-800/40">
+                      {org.planAbonnement === 'CHANTIER_STARTER' && 'Pack Starter Chantier'}
+                      {org.planAbonnement === 'PRO_ENTREPRISE' && 'Pack Pro Entreprise TCE'}
+                      {org.planAbonnement === 'CORPORATE_NATIONAL' && 'Corporate National Illimité'}
+                      {!['CHANTIER_STARTER', 'PRO_ENTREPRISE', 'CORPORATE_NATIONAL'].includes(org.planAbonnement) &&
+                        org.planAbonnement.replace(/_/g, ' ')}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400 font-bold">Dirigeant :</span>
                     <span className="font-extrabold text-slate-800 dark:text-slate-200">{org.directeurNom}</span>
@@ -1396,14 +1478,116 @@ export default function SuperAdminPage() {
               </p>
             </div>
 
-            <button
-              onClick={() => setShowUserModal(true)}
-              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Créer Utilisateur</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPermissionsMatrix(!showPermissionsMatrix)}
+                className={`h-10 px-3.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 border transition-all ${
+                  showPermissionsMatrix
+                    ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-700 dark:text-purple-300'
+                    : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 text-purple-600" />
+                <span>{showPermissionsMatrix ? 'Masquer Permissions' : 'Rôles & Permissions'}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setUserFormRole('CHEF_CHANTIER');
+                  setUserFormPermissions(DEFAULT_ROLE_PERMISSIONS['CHEF_CHANTIER']);
+                  setShowUserModal(true);
+                }}
+                className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Créer Utilisateur</span>
+              </button>
+            </div>
           </div>
+
+          {/* MATRICE DÉTAILLÉE DES PERMISSIONS PAR RÔLE (SUPER ADMIN CONSOLE) */}
+          {showPermissionsMatrix && (
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-850 border border-purple-200 dark:border-purple-800 space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Crown className="w-5 h-5 text-amber-500" />
+                  <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">
+                    Matrice Officielle des Rôles & Droits d'Accès BTP Algérie
+                  </h3>
+                </div>
+                <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-950 px-2.5 py-0.5 rounded-full">
+                  6 Rôles Métier Configurés
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-black text-[10px] uppercase">
+                    <tr>
+                      <th className="p-3">Permission Système</th>
+                      <th className="p-3 text-center text-purple-700 dark:text-purple-300">👑 Super Admin</th>
+                      <th className="p-3 text-center">Direction Admin</th>
+                      <th className="p-3 text-center">Chef Chantier</th>
+                      <th className="p-3 text-center">Architecte MOE</th>
+                      <th className="p-3 text-center">Contrôleur CTC</th>
+                      <th className="p-3 text-center">Sous-traitant</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {SYSTEM_PERMISSIONS.map((perm) => (
+                      <tr key={perm.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                        <td className="p-3">
+                          <div className="font-extrabold text-slate-900 dark:text-white">{perm.label}</div>
+                          <div className="text-[10px] text-slate-400">{perm.description}</div>
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 font-black">
+                            ✓
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          {DEFAULT_ROLE_PERMISSIONS.ADMIN.includes(perm.id) ? (
+                            <span className="text-emerald-600 font-black">✓</span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-700 font-bold">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          {DEFAULT_ROLE_PERMISSIONS.CHEF_CHANTIER.includes(perm.id) ? (
+                            <span className="text-emerald-600 font-black">✓</span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-700 font-bold">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          {DEFAULT_ROLE_PERMISSIONS.MOE.includes(perm.id) ? (
+                            <span className="text-purple-600 font-black">✓</span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-700 font-bold">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          {DEFAULT_ROLE_PERMISSIONS.CTC_BET.includes(perm.id) ? (
+                            <span className="text-emerald-600 font-black">✓</span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-700 font-bold">—</span>
+                          )}
+                        </td>
+                        <td className="p-3 text-center">
+                          {DEFAULT_ROLE_PERMISSIONS.SOUS_TRAITANT.includes(perm.id) ? (
+                            <span className="text-blue-600 font-black">✓</span>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-700 font-bold">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* PILULES DE DÉCOMPTE PAR RÔLE (VISION GLOBALE) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
@@ -2318,22 +2502,22 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     Rôle Métier *
                   </label>
                   <select
                     value={userFormRole}
-                    onChange={(e) => setUserFormRole(e.target.value as any)}
-                    className="w-full h-10 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                    onChange={(e) => handleRoleChange(e.target.value as any)}
+                    className="w-full h-10 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white"
                   >
                     <option value="CHEF_CHANTIER">Chef de Chantier</option>
                     <option value="MOE">Maître d’Œuvre (Architecte / BET)</option>
                     <option value="CTC_BET">Contrôleur CTC / HSE</option>
                     <option value="SOUS_TRAITANT">Sous-traitant de lot</option>
-                    <option value="ADMIN">Direction de projet</option>
-                    <option value="SUPER_ADMIN">Super Administrateur</option>
+                    <option value="ADMIN">Direction de projet / Entreprise</option>
+                    <option value="SUPER_ADMIN">👑 Super Administrateur (Root)</option>
                   </select>
                 </div>
 
@@ -2348,6 +2532,75 @@ export default function SuperAdminPage() {
                     placeholder="Ex: SARL Les Oliviers"
                     className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
                   />
+                </div>
+              </div>
+
+              {/* Encadré d'information privilèges Super Admin */}
+              {userFormRole === 'SUPER_ADMIN' && (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 via-purple-100/50 to-amber-50 dark:from-purple-950/50 dark:to-amber-950/30 border border-purple-200 dark:border-purple-800 space-y-1.5 shadow-xs">
+                  <div className="flex items-center gap-2 font-black text-xs text-purple-900 dark:text-purple-200">
+                    <Crown className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>👑 Privilèges Super Administrateur (Root Plateforme)</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                    Cet utilisateur aura un contrôle complet sur les Wilayas, entreprises clientes, forfaits d'abonnement, validation des règlements, mise à jour des référentiels CTC et pourra s'incarner dans n'importe quel compte sans mot de passe.
+                  </p>
+                </div>
+              )}
+
+              {/* Section Permissions & Droits Système */}
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <label className="font-black text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-purple-600" />
+                    <span>Permissions Accordées ({userFormPermissions.length}/{SYSTEM_PERMISSIONS.length})</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (userFormPermissions.length === SYSTEM_PERMISSIONS.length) {
+                        setUserFormPermissions(DEFAULT_ROLE_PERMISSIONS[userFormRole] || []);
+                      } else {
+                        setUserFormPermissions(SYSTEM_PERMISSIONS.map((p) => p.id));
+                      }
+                    }}
+                    className="text-[10px] font-bold text-purple-600 hover:text-purple-700 dark:text-purple-400"
+                  >
+                    {userFormPermissions.length === SYSTEM_PERMISSIONS.length ? 'Rétablir défaut' : 'Tout cocher'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                  {SYSTEM_PERMISSIONS.map((perm) => {
+                    const isChecked = userFormPermissions.includes(perm.id);
+                    return (
+                      <label
+                        key={perm.id}
+                        className={`p-2 rounded-xl border text-left flex items-start gap-2 cursor-pointer transition-all ${
+                          isChecked
+                            ? 'bg-purple-50/70 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-slate-900 dark:text-white'
+                            : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-750 text-slate-400 opacity-60'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setUserFormPermissions((prev) => [...prev, perm.id]);
+                            } else {
+                              setUserFormPermissions((prev) => prev.filter((p) => p !== perm.id));
+                            }
+                          }}
+                          className="mt-0.5 rounded text-purple-600 focus:ring-purple-500"
+                        />
+                        <div className="space-y-0.5">
+                          <div className="font-bold text-[11px] leading-tight">{perm.label}</div>
+                          <div className="text-[10px] text-slate-400 line-clamp-1">{perm.description}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 
