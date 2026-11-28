@@ -810,7 +810,12 @@ export default function ObservationDetailPage() {
             </span>
           ) : (
             <button
-              onClick={() => setIsMoeModalOpen(true)}
+              onClick={() => {
+                if (observation.status === 'REFUSEE') setMoeDecision('OS');
+                else if (observation.status === 'A_VALIDER') setMoeDecision('VALIDER');
+                else setMoeDecision('OS');
+                setIsMoeModalOpen(true);
+              }}
               className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold active:scale-95 transition-all shadow-md"
             >
               Trancher / Décider
@@ -1188,68 +1193,148 @@ export default function ObservationDetailPage() {
               </button>
             </div>
 
-            {/* Choix de décision */}
+            {/* Choix de décision adaptés au contexte de la réserve */}
             <div className="space-y-2">
               <label className="font-extrabold text-xs text-slate-700 uppercase">
                 1. Décision Tranchée :
               </label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setMoeDecision('VALIDER')}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'VALIDER'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900 font-bold'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-1" />
-                  <div className="font-black">Valider & Clôturer</div>
-                  <div className="text-[10px] text-slate-400">Levée conforme</div>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => setMoeDecision('OS')}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'OS'
-                      ? 'border-orange-600 bg-orange-50 text-orange-900 font-bold'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <FileText className="w-4 h-4 text-orange-600 mb-1" />
-                  <div className="font-black">Émettre un OS</div>
-                  <div className="text-[10px] text-slate-400">Ordre exécutoire / Astreinte</div>
-                </button>
+              {/* CAS 1 : Réserve contestée par le sous-traitant (REFUSEE) */}
+              {observation.status === 'REFUSEE' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('OS')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'OS'
+                        ? 'border-orange-600 bg-orange-50 text-orange-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <FileText className="w-4 h-4 text-orange-600 mb-1" />
+                    <div className="font-black">Rejeter Refus & Passer en OS</div>
+                    <div className="text-[10px] text-slate-400">Imposer travaux sous astreinte</div>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setMoeDecision('REASSIGNER')}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'REASSIGNER'
-                      ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <RefreshCw className="w-4 h-4 text-blue-600 mb-1" />
-                  <div className="font-black">Réassigner l’Entreprise</div>
-                  <div className="text-[10px] text-slate-400">Transférer à un autre lot</div>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('REASSIGNER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'REASSIGNER'
+                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <RefreshCw className="w-4 h-4 text-blue-600 mb-1" />
+                    <div className="font-black">Réassigner l’Entreprise</div>
+                    <div className="text-[10px] text-slate-400">Transférer au bon lot</div>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setMoeDecision('ANNULER')}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'ANNULER'
-                      ? 'border-slate-800 bg-slate-100 text-slate-900 font-bold'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <XCircle className="w-4 h-4 text-slate-600 mb-1" />
-                  <div className="font-black">Accepter Contestation</div>
-                  <div className="text-[10px] text-slate-400">Annuler / Sans suite</div>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('ANNULER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'ANNULER'
+                        ? 'border-slate-800 bg-slate-100 text-slate-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <XCircle className="w-4 h-4 text-slate-600 mb-1" />
+                    <div className="font-black">Accepter Contestation</div>
+                    <div className="text-[10px] text-slate-400">Annuler sans travaux</div>
+                  </button>
+                </div>
+              ) : observation.status === 'A_VALIDER' ? (
+                /* CAS 2 : Levée déclarée avec photo en attente de visa (A_VALIDER) */
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('VALIDER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'VALIDER'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-1" />
+                    <div className="font-black">Valider & Clôturer Levée</div>
+                    <div className="text-[10px] text-slate-400">Travaux conformes certifiés</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('MAINTENIR')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'MAINTENIR'
+                        ? 'border-red-600 bg-red-50 text-red-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Clock className="w-4 h-4 text-red-600 mb-1" />
+                    <div className="font-black">Refuser la Levée</div>
+                    <div className="text-[10px] text-slate-400">Reprise sous 24h/48h requise</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('DEROGATION')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'DEROGATION'
+                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <FileCheck className="w-4 h-4 text-blue-600 mb-1" />
+                    <div className="font-black">Dérogation BET</div>
+                    <div className="text-[10px] text-slate-400">Tolérance technique admise</div>
+                  </button>
+                </div>
+              ) : (
+                /* CAS 3 : Réserve ouverte ou en cours (OUVERTE / EN_COURS) */
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('OS')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'OS'
+                        ? 'border-orange-600 bg-orange-50 text-orange-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <FileText className="w-4 h-4 text-orange-600 mb-1" />
+                    <div className="font-black">Émettre un OS</div>
+                    <div className="text-[10px] text-slate-400">Injonction sous astreinte</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('REASSIGNER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'REASSIGNER'
+                        ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <RefreshCw className="w-4 h-4 text-blue-600 mb-1" />
+                    <div className="font-black">Réassigner l’Entreprise</div>
+                    <div className="text-[10px] text-slate-400">Changer de corps d’état</div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setMoeDecision('ANNULER')}
+                    className={`p-3 rounded-xl border-2 text-left transition-all ${
+                      moeDecision === 'ANNULER'
+                        ? 'border-slate-800 bg-slate-100 text-slate-900 font-bold'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <XCircle className="w-4 h-4 text-slate-600 mb-1" />
+                    <div className="font-black">Annuler la Réserve</div>
+                    <div className="text-[10px] text-slate-400">Constat erroné ou doublon</div>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Si REASSIGNER : Sélection du nouveau lot et entreprise */}
