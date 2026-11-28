@@ -6,3 +6,5 @@ stitch_construction_site_tracking_platform
 .DS_Store
 *.log
 
+.neon
+.env.local
