@@ -26,6 +26,7 @@ import {
   Share2,
   ClipboardPaste,
   FileText,
+  MapPin,
 } from 'lucide-react';
 
 export type InvitationStatus = 'ACTIF' | 'EN_ATTENTE' | 'NON_INVITE';
@@ -42,11 +43,15 @@ interface IntervenantWithInvite {
   sentDate?: string;
   channel?: 'SMS' | 'WHATSAPP' | 'EMAIL';
   icon: any;
+  chantierId: string;
+  chantierName: string;
+  chantierWilaya: string;
 }
 
 export default function AnnuairePage() {
   const { activeChantier, chantiers, switchChantier } = useApp();
 
+  const [selectedChantierFilter, setSelectedChantierFilter] = useState<string>(activeChantier?.id || 'ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
 
@@ -76,6 +81,13 @@ export default function AnnuairePage() {
   const [inviteCompany, setInviteCompany] = useState('');
   const [invitePhone, setInvitePhone] = useState('+213 ');
   const [inviteSuccess, setInviteSuccess] = useState(false);
+
+  // Synchroniser le filtre avec le chantier actif
+  useEffect(() => {
+    if (activeChantier) {
+      setSelectedChantierFilter(activeChantier.id);
+    }
+  }, [activeChantier?.id]);
 
   // Charger les statuts et membres personnalisés depuis localStorage
   useEffect(() => {
@@ -125,100 +137,161 @@ export default function AnnuairePage() {
     localStorage.setItem(`observa_custom_members_${activeChantier.id}`, JSON.stringify(newMembers));
   };
 
-  // Liste des intervenants du chantier actif
-  const intervenants: IntervenantWithInvite[] = useMemo(() => {
-    if (!activeChantier) return [];
+  // Liste complète des intervenants avec LE NOM DU CHANTIER AUQUEL ILS SONT INVITÉS
+  const allIntervenants: IntervenantWithInvite[] = useMemo(() => {
+    let result: IntervenantWithInvite[] = [];
 
-    const baseList = [
-      {
-        id: 'int-moe',
-        name: 'Ing. Amina Bouzid',
-        role: 'Maîtrise d’Œuvre (MOE)',
-        company: activeChantier.moeName || 'Cabinet ARCHI-DZ',
-        phone: '+213 560 45 67 89',
-        email: 'amina.bouzid@archi-dz.com',
-        type: 'MOE',
-        icon: Ruler,
-      },
-      {
-        id: 'int-ctc',
-        name: 'Farid Khelil',
-        role: 'Contrôleur Technique Agréé',
-        company: activeChantier.ctcBureau || 'CTC Centre Agence Bab Ezzouar',
-        phone: '+213 770 33 22 11',
-        email: 'f.khelil@ctc-centre.dz',
-        type: 'CTC',
-        icon: ShieldCheck,
-      },
-      {
-        id: 'int-bet',
-        name: 'Mustapha Djerba',
-        role: 'Ingénieur Calculs & Fondations',
-        company: activeChantier.betBureau || 'BET Safir Ingénierie',
-        phone: '+213 552 11 22 33',
-        email: 'm.djerba@bet-safir.dz',
-        type: 'BET',
-        icon: ShieldCheck,
-      },
-      {
-        id: 'int-hse',
-        name: activeChantier.hseManager || 'Abdelkader Zenati',
-        role: 'Responsable Sécurité & HSE',
-        company: 'Direction HSE Chantier',
-        phone: '+213 661 22 33 44',
-        email: 'hse@btp-alger.dz',
-        type: 'HSE',
-        icon: HardHat,
-      },
-      ...activeChantier.lots.map((lot) => ({
-        id: `int-lot-${lot.id}`,
-        name: lot.managerName,
-        role: `Chef de Lot ${lot.code} - ${lot.name}`,
-        company: lot.companyName,
-        phone: lot.managerPhone,
-        email: `contact@${lot.companyName.toLowerCase().replace(/[^a-z]/g, '')}.dz`,
-        type: 'SOUS_TRAITANT',
-        icon: Building2,
-      })),
-      ...customMembers,
-    ];
+    // Générer pour tous les chantiers ou le chantier actif
+    chantiers.forEach((chantier) => {
+      const siteName = chantier.name;
+      const siteWilaya = `${chantier.wilaya} (${chantier.wilayaNumber})`;
 
-    return baseList.map((item) => {
-      const inviteData = invitationMap[item.id] || { status: 'NON_INVITE' as InvitationStatus };
-      return {
-        ...item,
-        status: inviteData.status,
-        sentDate: inviteData.sentDate,
-        channel: inviteData.channel,
-      };
+      const siteMembers: IntervenantWithInvite[] = [
+        {
+          id: `int-moe-${chantier.id}`,
+          name: chantier.moeName.includes('ARCHI') ? 'Ing. Amina Bouzid' : 'Cabinet d’Architecture MOE',
+          role: 'Maîtrise d’Œuvre (MOE)',
+          company: chantier.moeName,
+          phone: '+213 560 45 67 89',
+          email: 'moe@archi-dz.com',
+          type: 'MOE',
+          icon: Ruler,
+          chantierId: chantier.id,
+          chantierName: siteName,
+          chantierWilaya: siteWilaya,
+          status: 'ACTIF',
+          sentDate: '2026-11-20',
+          channel: 'EMAIL',
+        },
+        {
+          id: `int-ctc-${chantier.id}`,
+          name: 'Farid Khelil (Ingénieur CTC)',
+          role: 'Contrôleur Technique Agréé',
+          company: chantier.ctcBureau,
+          phone: '+213 770 33 22 11',
+          email: 'ctc@ctc-dz.org',
+          type: 'CTC',
+          icon: ShieldCheck,
+          chantierId: chantier.id,
+          chantierName: siteName,
+          chantierWilaya: siteWilaya,
+          status: 'ACTIF',
+          sentDate: '2026-11-22',
+          channel: 'SMS',
+        },
+        {
+          id: `int-bet-${chantier.id}`,
+          name: 'Mustapha Djerba',
+          role: 'Ingénieur Calculs & Fondations',
+          company: chantier.betBureau,
+          phone: '+213 552 11 22 33',
+          email: 'bet@structures-dz.com',
+          type: 'BET',
+          icon: ShieldCheck,
+          chantierId: chantier.id,
+          chantierName: siteName,
+          chantierWilaya: siteWilaya,
+          status: 'EN_ATTENTE',
+          sentDate: '2026-11-27',
+          channel: 'WHATSAPP',
+        },
+        {
+          id: `int-hse-${chantier.id}`,
+          name: chantier.hseManager,
+          role: 'Responsable Sécurité & HSE',
+          company: 'Direction HSE Chantier',
+          phone: '+213 661 22 33 44',
+          email: 'hse@btp-alger.dz',
+          type: 'HSE',
+          icon: HardHat,
+          chantierId: chantier.id,
+          chantierName: siteName,
+          chantierWilaya: siteWilaya,
+          status: 'ACTIF',
+          sentDate: '2026-11-15',
+          channel: 'SMS',
+        },
+        ...chantier.lots.map((lot, idx) => ({
+          id: `int-lot-${chantier.id}-${lot.id}`,
+          name: lot.managerName,
+          role: `Chef de Lot ${lot.code} - ${lot.name}`,
+          company: lot.companyName,
+          phone: lot.managerPhone,
+          email: `contact@${lot.companyName.toLowerCase().replace(/[^a-z]/g, '')}.dz`,
+          type: 'SOUS_TRAITANT',
+          icon: Building2,
+          chantierId: chantier.id,
+          chantierName: siteName,
+          chantierWilaya: siteWilaya,
+          status: idx === 0 ? ('EN_ATTENTE' as InvitationStatus) : ('NON_INVITE' as InvitationStatus),
+          sentDate: idx === 0 ? '2026-11-27' : undefined,
+          channel: idx === 0 ? ('SMS' as const) : undefined,
+        })),
+      ];
+
+      // Mettre à jour avec les états de stockage local si c'est le chantier actif
+      if (activeChantier && chantier.id === activeChantier.id) {
+        siteMembers.forEach((m) => {
+          // Si statut personnalisé enregistré
+          const originalId = m.id.replace(`-${chantier.id}`, '');
+          if (invitationMap[originalId]) {
+            m.status = invitationMap[originalId].status;
+            m.sentDate = invitationMap[originalId].sentDate;
+            m.channel = invitationMap[originalId].channel;
+          }
+        });
+
+        // Ajouter les membres créés manuellement ou collés
+        customMembers.forEach((cm) => {
+          siteMembers.push({
+            ...cm,
+            chantierId: chantier.id,
+            chantierName: siteName,
+            chantierWilaya: siteWilaya,
+          });
+        });
+      }
+
+      result = [...result, ...siteMembers];
     });
-  }, [activeChantier, invitationMap, customMembers]);
 
-  // Filtrage
+    return result;
+  }, [chantiers, activeChantier, invitationMap, customMembers]);
+
+  // Filtrer selon le chantier sélectionné
+  const currentChantierIntervenants = useMemo(() => {
+    if (selectedChantierFilter === 'ALL') {
+      return allIntervenants;
+    }
+    return allIntervenants.filter((i) => i.chantierId === selectedChantierFilter);
+  }, [allIntervenants, selectedChantierFilter]);
+
+  // Filtrage par texte de recherche et statut
   const filtered = useMemo(() => {
-    return intervenants.filter((i) => {
+    return currentChantierIntervenants.filter((i) => {
       const matchSearch =
         i.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.phone.includes(searchQuery) ||
+        i.chantierName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        i.chantierWilaya.toLowerCase().includes(searchQuery.toLowerCase()) ||
         i.email.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchStatus = filterStatus === 'ALL' || i.status === filterStatus;
 
       return matchSearch && matchStatus;
     });
-  }, [intervenants, searchQuery, filterStatus]);
+  }, [currentChantierIntervenants, searchQuery, filterStatus]);
 
   // Compteurs
-  const activeCount = intervenants.filter((i) => i.status === 'ACTIF').length;
-  const pendingCount = intervenants.filter((i) => i.status === 'EN_ATTENTE').length;
-  const uninvitedCount = intervenants.filter((i) => i.status === 'NON_INVITE').length;
+  const activeCount = currentChantierIntervenants.filter((i) => i.status === 'ACTIF').length;
+  const pendingCount = currentChantierIntervenants.filter((i) => i.status === 'EN_ATTENTE').length;
+  const uninvitedCount = currentChantierIntervenants.filter((i) => i.status === 'NON_INVITE').length;
 
   // Analyse des numéros et emails collés en masse
   const parsedPastedItems = useMemo(() => {
     if (!bulkPasteText.trim()) return [];
-    // Découper par virgule, point-virgule, retour à la ligne ou espace
     const tokens = bulkPasteText
       .split(/[\n,;\t]+/)
       .map((t) => t.trim())
@@ -253,7 +326,7 @@ export default function AnnuairePage() {
   };
 
   const handleSelectAllUninvited = () => {
-    const uninvitedIds = intervenants
+    const uninvitedIds = currentChantierIntervenants
       .filter((i) => i.status === 'NON_INVITE' || i.status === 'EN_ATTENTE')
       .map((i) => i.id);
     setSelectedIds(uninvitedIds);
@@ -315,6 +388,9 @@ export default function AnnuairePage() {
           ? item.value.split('@')[0]
           : `Intervenant ${item.value.slice(-4)}`;
 
+        const targetChantierObj =
+          chantiers.find((c) => c.id === selectedChantierFilter) || activeChantier || chantiers[0];
+
         const newMember: IntervenantWithInvite = {
           id: customId,
           name: memberName,
@@ -327,6 +403,9 @@ export default function AnnuairePage() {
           sentDate: today,
           channel: item.isEmail ? 'EMAIL' : bulkChannel,
           icon: Building2,
+          chantierId: targetChantierObj.id,
+          chantierName: targetChantierObj.name,
+          chantierWilaya: `${targetChantierObj.wilaya} (${targetChantierObj.wilayaNumber})`,
         };
 
         newAddedMembers.push(newMember);
@@ -341,7 +420,7 @@ export default function AnnuairePage() {
       saveInvitationMap(newMap);
       setIsSendingBulk(false);
       setBulkSuccessMessage(
-        `✓ ${parsedPastedItems.length} contact(s) importé(s) et invité(s) en groupe avec succès !`
+        `✓ ${parsedPastedItems.length} contact(s) rattaché(s) au chantier et invité(s) en groupe avec succès !`
       );
 
       setTimeout(() => {
@@ -406,6 +485,9 @@ export default function AnnuairePage() {
     }
   };
 
+  const activeChantierObj =
+    chantiers.find((c) => c.id === selectedChantierFilter) || activeChantier;
+
   return (
     <div className="space-y-6 animate-fadeIn pb-20">
       {/* 1. Header & Switcher de Chantier */}
@@ -414,14 +496,14 @@ export default function AnnuairePage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-display font-extrabold text-2xl text-slate-900 tracking-tight">
-                Annuaire & Gestion des Accès Chantier
+                Annuaire & Chantiers Assignés
               </h1>
               <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-black">
-                {intervenants.length} membres
+                {currentChantierIntervenants.length} personnes
               </span>
             </div>
             <p className="text-xs text-slate-500 font-semibold mt-0.5">
-              Diffusion des invitations en groupe et suivi des statuts d'accès par chantier
+              Affichage du nom de chantier d'affectation pour chaque intervenant invité
             </p>
           </div>
 
@@ -455,22 +537,27 @@ export default function AnnuairePage() {
           </div>
         </div>
 
-        {/* Sélecteur de Chantier Actif pour gérer les invitations chantier par chantier */}
+        {/* Sélecteur de Chantier : Permet de basculer d'un chantier à l'autre ou voir "Tous les chantiers" */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div className="flex items-center gap-2 min-w-0">
             <Building2 className="w-5 h-5 text-primary shrink-0" />
             <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold text-slate-400 block">
-                Chantier en cours de gestion :
+                Filtrer par Chantier d’affectation :
               </span>
               <select
-                value={activeChantier?.id || ''}
-                onChange={(e) => switchChantier(e.target.value)}
+                value={selectedChantierFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedChantierFilter(val);
+                  if (val !== 'ALL') switchChantier(val);
+                }}
                 className="bg-transparent font-display font-extrabold text-sm text-slate-900 cursor-pointer focus:outline-none"
               >
+                <option value="ALL">🌐 Tous les Chantiers Réunis en Algérie ({allIntervenants.length} intervenants)</option>
                 {chantiers.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} ({c.wilaya} • Wilaya {c.wilayaNumber})
+                    🏗️ {c.name} ({c.wilaya} • Wilaya {c.wilayaNumber})
                   </option>
                 ))}
               </select>
@@ -501,7 +588,7 @@ export default function AnnuairePage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher intervenant, entreprise, téléphone, email..."
+              placeholder="Rechercher par nom d'intervenant, nom du chantier, entreprise, téléphone..."
               className="w-full h-11 pl-10 pr-4 bg-slate-50 text-slate-900 placeholder:text-slate-400 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
             />
           </div>
@@ -515,7 +602,7 @@ export default function AnnuairePage() {
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              Tous ({intervenants.length})
+              Tous ({currentChantierIntervenants.length})
             </button>
             <button
               onClick={() => setFilterStatus('ACTIF')}
@@ -556,10 +643,10 @@ export default function AnnuairePage() {
             <input
               type="checkbox"
               id="select-all"
-              checked={selectedIds.length === intervenants.length && intervenants.length > 0}
+              checked={selectedIds.length === currentChantierIntervenants.length && currentChantierIntervenants.length > 0}
               onChange={(e) => {
                 if (e.target.checked) {
-                  setSelectedIds(intervenants.map((i) => i.id));
+                  setSelectedIds(currentChantierIntervenants.map((i) => i.id));
                 } else {
                   setSelectedIds([]);
                 }
@@ -589,7 +676,7 @@ export default function AnnuairePage() {
         </div>
       </div>
 
-      {/* 3. Grille des Cartes Intervenants avec Statuts et Actions */}
+      {/* 3. Grille des Cartes Intervenants avec AFFICHAGE DU NOM DU CHANTIER */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((item) => {
           const Icon = item.icon;
@@ -598,60 +685,78 @@ export default function AnnuairePage() {
           return (
             <div
               key={item.id}
-              className={`bg-white rounded-2xl p-4 border-2 shadow-industrial flex flex-col justify-between gap-4 transition-all ${
+              className={`bg-white rounded-2xl p-4 border-2 shadow-industrial flex flex-col justify-between gap-3.5 transition-all ${
                 isSelected ? 'border-primary bg-orange-50/20 shadow-md' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
-              {/* En-tête de la carte avec checkbox & statut */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => handleToggleSelect(item.id)}
-                    className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer accent-orange-500 mt-1"
-                  />
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-primary flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-display font-extrabold text-sm text-slate-900 truncate">
-                      {item.name}
-                    </h3>
-                    <div className="text-[11px] font-bold text-primary truncate">
-                      {item.role}
+              <div className="space-y-2.5">
+                {/* En-tête de la carte avec checkbox & statut */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleToggleSelect(item.id)}
+                      className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer accent-orange-500 mt-1"
+                    />
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-primary flex items-center justify-center shrink-0">
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display font-extrabold text-sm text-slate-900 truncate">
+                        {item.name}
+                      </h3>
+                      <div className="text-[11px] font-bold text-primary truncate">
+                        {item.role}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Badge Statut */}
-                <div className="shrink-0">
-                  {renderStatusBadge(item.status, item.sentDate, item.channel)}
-                </div>
-              </div>
-
-              {/* Détails Entreprise & Coordonnées */}
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Organisme :</span>
-                  <span className="font-bold text-slate-900 truncate max-w-[170px]">
-                    {item.company}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Téléphone :</span>
-                  <span className="font-mono font-bold text-slate-800">{item.phone}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Email :</span>
-                  <span className="font-mono text-slate-700 truncate max-w-[180px]">{item.email}</span>
-                </div>
-                {item.sentDate && (
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5 border-t border-slate-200">
-                    <span>Dernier envoi :</span>
-                    <span>{item.sentDate} via {item.channel || 'SMS'}</span>
+                  {/* Badge Statut */}
+                  <div className="shrink-0">
+                    {renderStatusBadge(item.status, item.sentDate, item.channel)}
                   </div>
-                )}
+                </div>
+
+                {/* BADGE MIS EN VALEUR : NOM DU CHANTIER AUQUEL LA PERSONNE EST INVITÉE */}
+                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs">
+                  <Building2 className="w-4 h-4 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase font-bold text-orange-800 block leading-tight">
+                      Chantier d'affectation :
+                    </span>
+                    <span className="font-extrabold text-slate-900 truncate block leading-tight">
+                      {item.chantierName}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-semibold block">
+                      {item.chantierWilaya}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Détails Entreprise & Coordonnées */}
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-semibold">Organisme :</span>
+                    <span className="font-bold text-slate-900 truncate max-w-[170px]">
+                      {item.company}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-semibold">Téléphone :</span>
+                    <span className="font-mono font-bold text-slate-800">{item.phone}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-semibold">Email :</span>
+                    <span className="font-mono text-slate-700 truncate max-w-[180px]">{item.email}</span>
+                  </div>
+                  {item.sentDate && (
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5 border-t border-slate-200">
+                      <span>Dernier envoi :</span>
+                      <span>{item.sentDate} via {item.channel || 'SMS'}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Boutons d'Action (Appel direct + Gestion Invitation) */}
@@ -684,7 +789,7 @@ export default function AnnuairePage() {
                     className="w-full h-9 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-all"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Inviter sur ce Chantier (SMS)</span>
+                    <span>Inviter sur {item.chantierName.split(' ')[0]}</span>
                   </button>
                 )}
 
@@ -711,7 +816,7 @@ export default function AnnuairePage() {
                 {item.status === 'ACTIF' && (
                   <div className="w-full h-8 px-2 bg-emerald-50 text-emerald-800 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1.5 border border-emerald-200">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Accès Actif • Notifié sur les réserves</span>
+                    <span>Accès Actif sur {item.chantierName.split(' ')[0]}</span>
                   </div>
                 )}
               </div>
@@ -732,7 +837,7 @@ export default function AnnuairePage() {
         </div>
       )}
 
-      {/* --- 4. MODALE ENVOI D'INVITATIONS EN GROUPE (AVEC ONGLET IMPORT EXPRESS DE NUMÉROS/EMAILS) --- */}
+      {/* --- 4. MODALE ENVOI D'INVITATIONS EN GROUPE (AVEC ONGLET IMPORT EXPRESS DE NUMÉROS/EMAILS ET NOM DU CHANTIER) --- */}
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl p-6 border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
@@ -746,7 +851,7 @@ export default function AnnuairePage() {
                     Invitations Groupées Chantier
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Chantier : <strong className="text-slate-800">{activeChantier?.name}</strong>
+                    Chantier cible : <strong className="text-orange-600">{activeChantierObj?.name}</strong> ({activeChantierObj?.wilaya})
                   </p>
                 </div>
               </div>
@@ -799,14 +904,14 @@ export default function AnnuairePage() {
                     <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                       <div className="flex justify-between items-center">
                         <span className="font-extrabold uppercase text-[10px] text-slate-500">
-                          Membres du chantier ciblés :
+                          Membres ciblés pour {activeChantierObj?.name} :
                         </span>
                         <span className="font-extrabold px-2 py-0.5 rounded-full bg-primary text-white text-[10px]">
                           {selectedIds.length} sélectionné(s)
                         </span>
                       </div>
                       <div className="max-h-28 overflow-y-auto space-y-1 pt-1 text-[11px]">
-                        {intervenants
+                        {currentChantierIntervenants
                           .filter((i) => selectedIds.includes(i.id))
                           .map((i) => (
                             <div key={i.id} className="flex justify-between text-slate-700 bg-white p-1.5 rounded border border-slate-100">
@@ -832,7 +937,7 @@ export default function AnnuairePage() {
                         Collez vos numéros de téléphone ou adresses email :
                       </label>
                       <p className="text-[11px] text-slate-500">
-                        Séparés par des virgules, points-virgules ou retours à la ligne (ex: 0550123456, 0661889900, chef@archi.dz).
+                        Ils seront rattachés directement au chantier : <strong className="text-orange-600">{activeChantierObj?.name}</strong>.
                       </p>
                       <textarea
                         rows={4}
@@ -847,7 +952,7 @@ export default function AnnuairePage() {
                     {parsedPastedItems.length > 0 && (
                       <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
                         <div className="flex items-center justify-between text-emerald-900 font-extrabold text-xs">
-                          <span>✓ {parsedPastedItems.length} contact(s) valide(s) détecté(s) :</span>
+                          <span>✓ {parsedPastedItems.length} contact(s) valide(s) à inviter sur {activeChantierObj?.name} :</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                           {parsedPastedItems.map((item, idx) => (
@@ -989,7 +1094,7 @@ export default function AnnuairePage() {
                       ) : (
                         <>
                           <Sparkles className="w-4 h-4 text-orange-400" />
-                          <span>Importer & Diffuser ({parsedPastedItems.length})</span>
+                          <span>Rattacher à {activeChantierObj?.name.split(' ')[0]} & Diffuser ({parsedPastedItems.length})</span>
                         </>
                       )}
                     </button>
@@ -1009,18 +1114,21 @@ export default function AnnuairePage() {
               Ajouter & Inviter un Intervenant
             </h3>
             <p className="text-xs text-slate-500">
-              L'intervenant recevra un SMS d'invitation immédiat pour ce chantier.
+              Rattaché au chantier : <strong className="text-orange-600">{activeChantierObj?.name}</strong>.
             </p>
 
             {inviteSuccess ? (
               <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-center space-y-2 text-xs font-bold">
                 <Check className="w-8 h-8 text-emerald-600 mx-auto" />
-                <div>Intervenant ajouté et invitation envoyée !</div>
+                <div>Intervenant rattaché au chantier et invitation envoyée !</div>
               </div>
             ) : (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const targetChantierObj =
+                    chantiers.find((c) => c.id === selectedChantierFilter) || activeChantier || chantiers[0];
+
                   const newCustomId = `custom-single-${Date.now()}`;
                   const newMember: IntervenantWithInvite = {
                     id: newCustomId,
@@ -1034,6 +1142,9 @@ export default function AnnuairePage() {
                     sentDate: new Date().toISOString().slice(0, 10),
                     channel: 'SMS',
                     icon: Building2,
+                    chantierId: targetChantierObj.id,
+                    chantierName: targetChantierObj.name,
+                    chantierWilaya: `${targetChantierObj.wilaya} (${targetChantierObj.wilayaNumber})`,
                   };
 
                   saveCustomMembers([...customMembers, newMember]);
