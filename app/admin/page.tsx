@@ -190,6 +190,9 @@ export default function SuperAdminPage() {
   // Filtres
   const [searchOrg, setSearchOrg] = useState('');
   const [filterOrgType, setFilterOrgType] = useState<string>('TOUS');
+  const [filterBillingStatus, setFilterBillingStatus] = useState<
+    'TOUS' | 'PAYANT_ACTIF' | 'GRATUIT_ESSAI' | 'EN_ATTENTE' | 'SUSPENDU'
+  >('TOUS');
   const [searchUser, setSearchUser] = useState('');
   const [filterUserRole, setFilterUserRole] = useState<string>('TOUS');
   const [searchInvoice, setSearchInvoice] = useState('');
@@ -270,6 +273,23 @@ export default function SuperAdminPage() {
     return counts;
   }, [usersList]);
 
+  // Décompte par Statut d'Abonnement pour les filtres
+  const billingCounts = useMemo(() => {
+    return {
+      tous: organizations.length,
+      payantActif: organizations.filter(
+        (o) => o.statut === 'ACTIF' && o.planAbonnement !== 'CHANTIER_STARTER'
+      ).length,
+      gratuitEssai: organizations.filter(
+        (o) => o.statut === 'EN_ESSAI' || o.planAbonnement === 'CHANTIER_STARTER'
+      ).length,
+      enAttente: organizations.filter(
+        (o) => o.statut === 'EN_ATTENTE_PAIEMENT' || o.statut === 'EN_ESSAI'
+      ).length,
+      suspendu: organizations.filter((o) => o.statut === 'SUSPENDU').length,
+    };
+  }, [organizations]);
+
   // Filtrage Organisations
   const filteredOrgs = useMemo(() => {
     return organizations.filter((org) => {
@@ -279,9 +299,88 @@ export default function SuperAdminPage() {
         org.contactEmail.toLowerCase().includes(searchOrg.toLowerCase()) ||
         org.wilayaSiege.toLowerCase().includes(searchOrg.toLowerCase());
       const matchType = filterOrgType === 'TOUS' || org.type === filterOrgType;
-      return matchSearch && matchType;
+
+      const matchBilling =
+        filterBillingStatus === 'TOUS' ||
+        (filterBillingStatus === 'PAYANT_ACTIF' &&
+          org.statut === 'ACTIF' &&
+          org.planAbonnement !== 'CHANTIER_STARTER') ||
+        (filterBillingStatus === 'GRATUIT_ESSAI' &&
+          (org.statut === 'EN_ESSAI' || org.planAbonnement === 'CHANTIER_STARTER')) ||
+        (filterBillingStatus === 'EN_ATTENTE' &&
+          (org.statut === 'EN_ATTENTE_PAIEMENT' || org.statut === 'EN_ESSAI')) ||
+        (filterBillingStatus === 'SUSPENDU' && org.statut === 'SUSPENDU');
+
+      return matchSearch && matchType && matchBilling;
     });
-  }, [organizations, searchOrg, filterOrgType]);
+  }, [organizations, searchOrg, filterOrgType, filterBillingStatus]);
+
+  // Export Excel pour gestion des abonnements, forfaits et facturation
+  const handleExportSubscriptionsExcel = () => {
+    try {
+      // 1. Feuille Entreprises Abonnées
+      const orgsData = organizations.map((org) => ({
+        'Raison Sociale': org.nom,
+        'Type': org.type.replace(/_/g, ' '),
+        'Statut Compte': org.statut,
+        'Forfait SaaS': org.planAbonnement.replace(/_/g, ' '),
+        'Chantiers Utilisés': org.chantiersUtilises,
+        'Chantiers Alloués (Quota)': org.chantiersAlloues,
+        'Utilisateurs Actifs': org.utilisateursActifs,
+        'Utilisateurs Alloués': org.utilisateursAlloues,
+        'Date Inscription': org.dateInscription,
+        'Date Expiration': org.dateExpiration,
+        'Dirigeant': org.directeurNom,
+        'Email Contact': org.contactEmail,
+        'Téléphone': org.contactTel,
+        'Wilaya': org.wilayaSiege,
+        'NIF': org.nif,
+        'RC': org.rc,
+        'Module VEFA': org.modulePromotionActif ? 'OUI' : 'NON',
+        'Stockage Go': org.stockageUtiliseGo,
+      }));
+
+      // 2. Feuille Forfaits & Tarifs
+      const plansData = plansList.map((plan) => ({
+        'Formule': plan.name,
+        'Catégorie / Badge': plan.badge,
+        'Prix Mensuel DZD': plan.priceDZD,
+        'Chantiers Inclus': plan.maxChantiers,
+        'Utilisateurs Inclus': plan.maxUsers,
+        'Recommandé': plan.popular ? 'OUI' : 'NON',
+        'Fonctionnalités': plan.features.join(' | '),
+      }));
+
+      // 3. Feuille Factures & Règlements
+      const invoicesData = invoices.map((inv) => ({
+        'N° Facture': inv.numero,
+        'Date Émission': inv.dateEmission,
+        'Entreprise': inv.organisationNom,
+        'Période': inv.periode,
+        'Montant HT DZD': inv.montantHT,
+        'TVA 19% DZD': inv.montantTTC - inv.montantHT,
+        'Montant TTC DZD': inv.montantTTC,
+        'Mode de Règlement': inv.modeReglement.replace(/_/g, ' '),
+        'Statut Paiement': inv.statut,
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const wsOrgs = XLSX.utils.json_to_sheet(orgsData);
+      const wsPlans = XLSX.utils.json_to_sheet(plansData);
+      const wsInvoices = XLSX.utils.json_to_sheet(invoicesData);
+
+      XLSX.utils.book_append_sheet(wb, wsOrgs, 'Entreprises & Abonnés');
+      XLSX.utils.book_append_sheet(wb, wsPlans, 'Packs & Tarifs BTP');
+      XLSX.utils.book_append_sheet(wb, wsInvoices, 'Factures & Règlements');
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `observa_abonnements_factures_${dateStr}.xlsx`);
+      showToast('✓ Fichier Excel des abonnements téléchargé avec succès !');
+    } catch (err) {
+      console.error(err);
+      showToast('Erreur lors de la génération du fichier Excel');
+    }
+  };
 
   // Filtrage Utilisateurs
   const filteredUsers = useMemo(() => {
@@ -936,22 +1035,112 @@ export default function SuperAdminPage() {
               </p>
             </div>
 
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportSubscriptionsExcel}
+                className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                title="Exporter toutes les entreprises et leurs abonnements au format Excel"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span className="hidden sm:inline">Export Excel</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setEditingOrgId(null);
+                  setOrgFormNom('');
+                  setOrgFormNif('');
+                  setOrgFormRc('');
+                  setOrgFormDirecteur('');
+                  setOrgFormEmail('');
+                  setOrgFormTel('');
+                  setOrgFormStatut('ACTIF');
+                  setShowOrgModal(true);
+                }}
+                className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Ajouter Entreprise</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Filtres par Statut d'Abonnement (Toutes, Payantes Actives, Gratuit / Essai, En Attente, Suspendues) */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
             <button
-              onClick={() => {
-                setEditingOrgId(null);
-                setOrgFormNom('');
-                setOrgFormNif('');
-                setOrgFormRc('');
-                setOrgFormDirecteur('');
-                setOrgFormEmail('');
-                setOrgFormTel('');
-                setOrgFormStatut('ACTIF');
-                setShowOrgModal(true);
-              }}
-              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              type="button"
+              onClick={() => setFilterBillingStatus('TOUS')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                filterBillingStatus === 'TOUS'
+                  ? 'bg-purple-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-750'
+              }`}
             >
-              <Plus className="w-4 h-4" />
-              <span>Ajouter Entreprise</span>
+              <span>Toutes</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/20 text-[10px]">
+                {billingCounts.tous}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterBillingStatus('PAYANT_ACTIF')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                filterBillingStatus === 'PAYANT_ACTIF'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
+              }`}
+            >
+              <span>💎 Payantes Actives</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-emerald-700/20 text-[10px]">
+                {billingCounts.payantActif}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterBillingStatus('GRATUIT_ESSAI')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                filterBillingStatus === 'GRATUIT_ESSAI'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+              }`}
+            >
+              <span>🎁 Gratuites / Essai</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-700/20 text-[10px]">
+                {billingCounts.gratuitEssai}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterBillingStatus('EN_ATTENTE')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                filterBillingStatus === 'EN_ATTENTE'
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+              }`}
+            >
+              <span>⏳ En Attente Validation</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-blue-700/20 text-[10px]">
+                {billingCounts.enAttente}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterBillingStatus('SUSPENDU')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+                filterBillingStatus === 'SUSPENDU'
+                  ? 'bg-red-600 text-white shadow-xs'
+                  : 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50'
+              }`}
+            >
+              <span>⛔ Suspendues</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-red-700/20 text-[10px]">
+                {billingCounts.suspendu}
+              </span>
             </button>
           </div>
 
@@ -1416,23 +1605,35 @@ export default function SuperAdminPage() {
               </p>
             </div>
 
-            <button
-              onClick={() => {
-                setEditingPlanId(null);
-                setPlanFormName('');
-                setPlanFormBadge('');
-                setPlanFormPrice(60000);
-                setPlanFormChantiers(3);
-                setPlanFormUsers(15);
-                setPlanFormFeaturesText('Jusqu’à 3 Chantiers\n15 Utilisateurs\nMode hors-ligne');
-                setPlanFormPopular(false);
-                setShowPlanModal(true);
-              }}
-              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              <span>+ Créer un Forfait</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleExportSubscriptionsExcel}
+                className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                title="Exporter toutes les formules, abonnés et factures au format Excel"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>📥 Télécharger Excel Abonnements</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setEditingPlanId(null);
+                  setPlanFormName('');
+                  setPlanFormBadge('Nouveau Pack');
+                  setPlanFormPrice(60000);
+                  setPlanFormChantiers(3);
+                  setPlanFormUsers(15);
+                  setPlanFormFeaturesText('Jusqu’à 3 Chantiers\n15 Utilisateurs\nMode hors-ligne');
+                  setPlanFormPopular(false);
+                  setShowPlanModal(true);
+                }}
+                className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Créer un Forfait</span>
+              </button>
+            </div>
           </div>
 
           {/* Grille des Formules d'Abonnement (Modifiables & Créables) */}
