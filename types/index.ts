@@ -79,6 +79,8 @@ export interface Observation {
     etage: string;    // Ex: "R+2", "Sous-sol", "Terrasse"
     zone: string;     // Ex: "Trémie C4", "Façade Sud", "Local TGBT"
     repere?: string;  // Ex: "Axe D-4 / Poutre P14"
+    planPdfName?: string; // Nom du plan d'architecte / BET rattaché (ex: "Plan_Coffrage_Niveau_R2_IndC.pdf")
+    planPdfUrl?: string;
   };
   severity: ObservationSeverity;
   status: ObservationStatus;

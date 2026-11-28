@@ -6,6 +6,7 @@ import { useApp } from '../../../context/AppContext';
 import { compressImage } from '../../../lib/image-utils';
 import { addToOfflineQueue } from '../../../lib/storage';
 import { Observation, ObservationSeverity, PhotoRecord } from '../../../types';
+import PhotoMarkupModal from '../../../components/PhotoMarkupModal';
 import {
   Camera,
   Mic,
@@ -22,6 +23,11 @@ import {
   Send,
   WifiOff,
   Sparkles,
+  FileText,
+  Paperclip,
+  Edit3,
+  Building2,
+  ChevronDown,
 } from 'lucide-react';
 
 function NewObservationContent() {
@@ -33,16 +39,28 @@ function NewObservationContent() {
     currentUser,
     addObservation,
     isOffline,
+    switchChantier,
   } = useApp();
 
   const chantierIdParam = searchParams.get('chantierId');
+  const [currentChantierId, setCurrentChantierId] = useState<string>(
+    chantierIdParam || activeChantier?.id || chantiers[0]?.id || ''
+  );
+
   const targetChantier =
-    chantiers.find((c) => c.id === chantierIdParam) || activeChantier || chantiers[0];
+    chantiers.find((c) => c.id === currentChantierId) || activeChantier || chantiers[0];
 
   // État du formulaire
   const [selectedLotId, setSelectedLotId] = useState<string>(
     targetChantier?.lots[0]?.id || ''
   );
+
+  useEffect(() => {
+    if (targetChantier && targetChantier.lots.length > 0) {
+      setSelectedLotId(targetChantier.lots[0].id);
+    }
+  }, [targetChantier?.id]);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [bloc, setBloc] = useState('Bâtiment B');
@@ -51,17 +69,25 @@ function NewObservationContent() {
   const [repere, setRepere] = useState('Axe 4-C / Poteau P8');
   const [severity, setSeverity] = useState<ObservationSeverity>('ARRET_CTC');
 
-  // Photos
+  // Plan PDF
+  const [planPdfFile, setPlanPdfFile] = useState<string | null>(null);
+  const [planPdfName, setPlanPdfName] = useState<string>('');
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
+  // Photos & Annotation
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [isCompressing, setIsCompressing] = useState(false);
   const [compressionStats, setCompressionStats] = useState<string>('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // État de la modale d'annotation photo
+  const [annotatingPhotoIndex, setAnnotatingPhotoIndex] = useState<number | null>(null);
+
   // Dictée vocale
   const [isRecording, setIsRecording] = useState(false);
   const [voiceNoteDuration, setVoiceNoteDuration] = useState<string>('');
 
-  // Suggestions rapides pour le terrain
+  // Modèles Rapides Fréquents
   const quickTemplates = [
     {
       title: 'Écartement ferraillage non conforme au plan BET Ind. C',
@@ -122,7 +148,37 @@ function NewObservationContent() {
     }
   };
 
-  // Dictée vocale avec support Web Speech API ou mémos tactiques
+  // Remplacer la photo par la version annotée
+  const handleSaveAnnotatedPhoto = (annotatedDataUrl: string) => {
+    if (annotatingPhotoIndex === null) return;
+    setPhotos((prev) => {
+      const copy = [...prev];
+      copy[annotatingPhotoIndex] = {
+        ...copy[annotatingPhotoIndex],
+        url: annotatedDataUrl,
+        caption: `${copy[annotatingPhotoIndex].caption} (Annotée sur plan)`,
+      };
+      return copy;
+    });
+    setAnnotatingPhotoIndex(null);
+  };
+
+  // Attacher un plan PDF
+  const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setPlanPdfName(file.name);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setPlanPdfFile(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Dictée vocale
   const handleToggleVoiceMemo = () => {
     if (isRecording) {
       setIsRecording(false);
@@ -199,6 +255,8 @@ function NewObservationContent() {
         etage,
         zone,
         repere,
+        planPdfName: planPdfName || undefined,
+        planPdfUrl: planPdfFile || undefined,
       },
       severity,
       status: 'OUVERTE',
@@ -251,51 +309,76 @@ function NewObservationContent() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto pb-24 space-y-5 animate-fadeIn">
-      {/* Header Fiche Rapide */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.back()}
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-800 transition-colors"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="font-display font-extrabold text-xl text-slate-900 leading-tight">
-              Nouvelle Réserve Terrain
-            </h1>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-primary" />
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {targetChantier?.name} • Wilaya {targetChantier?.wilayaNumber}
+    <div className="max-w-2xl mx-auto pb-28 space-y-5 animate-fadeIn">
+      {/* Header Fiche avec NOM DU CHANTIER PROÉMINENT */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.back()}
+              className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-800 dark:text-slate-200 transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="font-display font-extrabold text-xl text-slate-900 dark:text-white leading-tight">
+                Nouvelle Réserve Terrain
+              </h1>
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                Saisie mobile rapide pour le BTP algérien
               </span>
             </div>
           </div>
+
+          {isOffline && (
+            <span className="px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 text-[10px] font-extrabold flex items-center gap-1">
+              <WifiOff className="w-3.5 h-3.5" />
+              <span>File Locale</span>
+            </span>
+          )}
         </div>
 
-        {isOffline && (
-          <span className="px-2.5 py-1 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold flex items-center gap-1">
-            <WifiOff className="w-3.5 h-3.5" />
-            <span>File Locale</span>
-          </span>
-        )}
+        {/* SÉLECTEUR & NOM DU CHANTIER EN ÉVIDENCE */}
+        <div className="flex items-center gap-2.5 p-2.5 bg-orange-50/70 dark:bg-orange-950/30 border-2 border-primary/40 rounded-xl">
+          <Building2 className="w-5 h-5 text-primary shrink-0" />
+          <div className="flex-1 min-w-0">
+            <span className="text-[9px] uppercase font-extrabold tracking-wider text-slate-500 dark:text-slate-400 block">
+              Chantier concerné par cette réserve :
+            </span>
+            <select
+              value={currentChantierId}
+              onChange={(e) => {
+                const newId = e.target.value;
+                setCurrentChantierId(newId);
+                switchChantier(newId);
+              }}
+              className="w-full bg-transparent font-display font-extrabold text-sm text-slate-900 dark:text-white focus:outline-none cursor-pointer truncate"
+            >
+              {chantiers.map((c) => (
+                <option key={c.id} value={c.id} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold">
+                  🏗️ {c.name} — Wilaya {c.wilayaNumber} ({c.wilaya})
+                </option>
+              ))}
+            </select>
+          </div>
+          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0 pointer-events-none" />
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* 1. Sélection Directe du Lot (Boutons Géants pour gants de chantier) */}
-        <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* 1. Sélection Directe du Lot */}
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+            <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Layers className="w-4 h-4 text-primary" />
               <span>1. Choisir le Corps d’État / Lot</span>
             </span>
-            <span className="text-[10px] font-extrabold bg-orange-100 text-primary px-2 py-0.5 rounded uppercase">
+            <span className="text-[10px] font-extrabold bg-orange-100 dark:bg-orange-950/60 text-primary px-2 py-0.5 rounded uppercase">
               Requis
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto pr-1">
             {targetChantier?.lots.map((lot) => {
               const isSelected = selectedLotId === lot.id;
               return (
@@ -303,35 +386,34 @@ function NewObservationContent() {
                   type="button"
                   key={lot.id}
                   onClick={() => setSelectedLotId(lot.id)}
-                  className={`min-h-[58px] p-3 rounded-xl border-2 text-left flex items-center justify-between transition-all active:scale-[0.99] ${
+                  className={`w-full min-h-[58px] p-3 rounded-xl border-2 text-left flex items-center justify-between gap-3 transition-all ${
                     isSelected
-                      ? 'border-primary bg-orange-50/60 shadow-xs'
-                      : 'border-slate-200 hover:border-slate-300 bg-white'
+                      ? 'border-primary bg-orange-50/70 dark:bg-orange-950/40 shadow-xs'
+                      : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-lg flex items-center justify-center font-display font-extrabold text-base shrink-0 ${
+                    <span
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center font-display font-black text-sm shrink-0 transition-colors ${
                         isSelected
-                          ? 'bg-primary text-white shadow-xs'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-primary text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {lot.code}
-                    </div>
+                    </span>
                     <div className="min-w-0">
-                      <div className="font-display font-bold text-sm text-slate-900 truncate">
+                      <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
                         {lot.name}
                       </div>
-                      <div className="text-xs text-slate-500 font-semibold truncate">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate">
                         {lot.companyName} • {lot.managerName}
                       </div>
                     </div>
                   </div>
-
                   {isSelected && (
                     <div className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
-                      <Check className="w-4 h-4 font-black" />
+                      <Check className="w-4 h-4" />
                     </div>
                   )}
                 </button>
@@ -340,10 +422,10 @@ function NewObservationContent() {
           </div>
         </section>
 
-        {/* 2. Constat Rapide (Photo Caméra + Dictée Vocale) */}
-        <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-3">
+        {/* 2. Constat Photo & Dictée Vocale avec ANNOTATION */}
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+            <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Camera className="w-4 h-4 text-primary" />
               <span>2. Constat Photo & Dictée Vocale</span>
             </span>
@@ -357,7 +439,7 @@ function NewObservationContent() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[76px] p-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white flex flex-col items-center justify-center gap-1.5 shadow-md transition-all text-center"
+              className="min-h-[76px] p-3 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 active:scale-95 text-white flex flex-col items-center justify-center gap-1.5 shadow-md transition-all text-center"
             >
               <Camera className="w-7 h-7 text-orange-400" />
               <span className="font-display font-extrabold text-xs uppercase tracking-wide">
@@ -380,7 +462,7 @@ function NewObservationContent() {
               className={`min-h-[76px] p-3 rounded-xl border-2 flex flex-col items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 text-center ${
                 isRecording
                   ? 'bg-red-50 border-red-500 text-red-600 animate-pulse'
-                  : 'bg-orange-50 border-primary text-slate-900 hover:bg-orange-100'
+                  : 'bg-orange-50/70 dark:bg-orange-950/30 border-primary text-slate-900 dark:text-white hover:bg-orange-100'
               }`}
             >
               {isRecording ? (
@@ -395,51 +477,73 @@ function NewObservationContent() {
           </div>
 
           {compressionStats && (
-            <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+            <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{compressionStats}</span>
             </div>
           )}
 
-          {/* Miniatures des photos capturées */}
+          {/* Miniatures des photos capturées avec BOUTON ANNOTER (Cercles rouges / flèches) */}
           {photos.length > 0 && (
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              {photos.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 shadow-xs group"
-                >
-                  <img
-                    src={p.url}
-                    alt="Photo réserve"
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPhotos((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-slate-900/80 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+            <div className="space-y-2 pt-1">
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide block">
+                Photos capturées (cliquez sur "Annoter" pour tracer un cercle ou une flèche) :
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {photos.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className="relative rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-sm group bg-slate-100 dark:bg-slate-800"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <div className="aspect-square w-full">
+                      <img
+                        src={p.url}
+                        alt="Photo réserve"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    {/* Bouton Annoter Photo */}
+                    <div className="p-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAnnotatingPhotoIndex(idx)}
+                        className="flex-1 h-8 px-2 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 text-red-700 dark:text-red-300 font-extrabold text-[10px] rounded-lg border border-red-200 dark:border-red-800 flex items-center justify-center gap-1 transition-all"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Annoter</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                        className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-red-100 hover:text-red-600 flex items-center justify-center text-slate-500 transition-colors"
+                        title="Supprimer la photo"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </section>
 
-        {/* 3. Modèles Rapides de Réserves Terrain (1-Click) */}
-        <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-2.5">
+        {/* 3. Modèles Rapides Fréquents (Explication : Clic direct = pré-remplissage instantané) */}
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+            <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-primary" />
               <span>Modèles Rapides Fréquents</span>
             </span>
-            <span className="text-[10px] text-slate-400 font-bold uppercase">
-              Gain de temps
+            <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded font-extrabold uppercase">
+              1 Clic = Pré-rempli
             </span>
           </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Cliquez sur un modèle récurrent ci-dessous pour remplir automatiquement le titre, les instructions et l’urgence :
+          </p>
 
           <div className="flex gap-2 overflow-x-auto no-scrollbar py-1">
             {quickTemplates.map((tmpl, idx) => (
@@ -451,12 +555,12 @@ function NewObservationContent() {
                   setDescription(tmpl.desc);
                   setSeverity(tmpl.sev);
                 }}
-                className="shrink-0 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left max-w-[240px] text-xs transition-all active:scale-95"
+                className="shrink-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-orange-950/30 border border-slate-200 dark:border-slate-700 text-left max-w-[240px] text-xs transition-all active:scale-95 group"
               >
-                <div className="font-extrabold text-slate-900 truncate">
+                <div className="font-extrabold text-slate-900 dark:text-white group-hover:text-primary truncate">
                   {tmpl.title}
                 </div>
-                <div className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">
                   {tmpl.desc}
                 </div>
               </button>
@@ -465,9 +569,9 @@ function NewObservationContent() {
         </section>
 
         {/* 4. Degré d'Urgence / Délai CTC */}
-        <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-3">
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+            <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
               <span>3. Délai de Levée & Urgence CTC</span>
             </span>
@@ -477,78 +581,74 @@ function NewObservationContent() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {/* Arrêt CTC */}
             <button
               type="button"
               onClick={() => setSeverity('ARRET_CTC')}
               className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                 severity === 'ARRET_CTC'
                   ? 'border-red-600 bg-red-600 text-white shadow-sm'
-                  : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
-              <AlertOctagon className="w-5 h-5 mb-1" />
+              <AlertOctagon className="w-5 h-5 mb-1 text-red-200" />
               <span className="font-extrabold text-xs uppercase">Arrêt CTC</span>
               <span className="text-[10px] opacity-80">Immédiat</span>
             </button>
 
-            {/* HSE */}
             <button
               type="button"
               onClick={() => setSeverity('URGENT_HSE')}
               className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                 severity === 'URGENT_HSE'
                   ? 'border-orange-600 bg-orange-600 text-white shadow-sm'
-                  : 'border-orange-200 bg-orange-50 text-orange-800 hover:bg-orange-100'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
-              <Clock className="w-5 h-5 mb-1" />
+              <AlertOctagon className="w-5 h-5 mb-1 text-orange-200" />
               <span className="font-extrabold text-xs uppercase">Sécurité HSE</span>
               <span className="text-[10px] opacity-80">Sous 24h</span>
             </button>
 
-            {/* 48H */}
             <button
               type="button"
               onClick={() => setSeverity('SOUS_48H')}
               className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                 severity === 'SOUS_48H'
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  ? 'border-amber-500 bg-amber-500 text-white shadow-sm'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
-              <Clock className="w-5 h-5 mb-1" />
+              <Clock className="w-5 h-5 mb-1 text-amber-200" />
               <span className="font-extrabold text-xs uppercase">48 Heures</span>
               <span className="text-[10px] opacity-80">Reprise</span>
             </button>
 
-            {/* Standard */}
             <button
               type="button"
               onClick={() => setSeverity('STANDARD')}
               className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                 severity === 'STANDARD'
                   ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
               }`}
             >
-              <Clock className="w-5 h-5 mb-1" />
+              <Clock className="w-5 h-5 mb-1 text-blue-200" />
               <span className="font-extrabold text-xs uppercase">Standard</span>
               <span className="text-[10px] opacity-80">Fin de lot</span>
             </button>
           </div>
         </section>
 
-        {/* 5. Localisation & Description */}
-        <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-3">
-          <span className="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+        {/* 5. Localisation, Titre & ATTACHEMENT DU PLAN PDF */}
+        <section className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-industrial space-y-3">
+          <span className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
             <MapPin className="w-4 h-4 text-primary" />
-            <span>4. Localisation & Descriptif</span>
+            <span>4. Localisation, Plan PDF & Descriptif</span>
           </span>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Bâtiment / Bloc
               </label>
               <input
@@ -556,11 +656,11 @@ function NewObservationContent() {
                 value={bloc}
                 onChange={(e) => setBloc(e.target.value)}
                 placeholder="Ex: Bâtiment B"
-                className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Étage / Niveau
               </label>
               <input
@@ -568,11 +668,11 @@ function NewObservationContent() {
                 value={etage}
                 onChange={(e) => setEtage(e.target.value)}
                 placeholder="Ex: R+2, Sous-sol"
-                className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Zone / Pièce
               </label>
               <input
@@ -580,11 +680,11 @@ function NewObservationContent() {
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
                 placeholder="Ex: Voile V12, Cage escalier"
-                className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
               />
             </div>
             <div>
-              <label className="font-bold text-slate-700 block mb-1">
+              <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 Repère Plan / Axe
               </label>
               <input
@@ -592,13 +692,65 @@ function NewObservationContent() {
                 value={repere}
                 onChange={(e) => setRepere(e.target.value)}
                 placeholder="Ex: Axe 4-C / Poteau P8"
-                className="w-full h-10 px-3 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
+                className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-semibold"
               />
             </div>
           </div>
 
+          {/* --- NOUVEAUTÉ : ATTACHEMENT DU PLAN PDF --- */}
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 text-xs">
+                <FileText className="w-4 h-4 text-primary" />
+                <span>Plan d’Architecte / BET (Format PDF)</span>
+              </label>
+              <input
+                type="file"
+                ref={pdfInputRef}
+                accept="application/pdf"
+                onChange={handlePdfUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => pdfInputRef.current?.click()}
+                className="h-8 px-3 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs"
+              >
+                <Paperclip className="w-3.5 h-3.5 text-orange-400" />
+                <span>{planPdfName ? 'Changer Plan' : '+ Ajouter Plan PDF'}</span>
+              </button>
+            </div>
+
+            {planPdfName ? (
+              <div className="flex items-center justify-between p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs">
+                <div className="flex items-center gap-2 truncate">
+                  <div className="w-7 h-7 rounded bg-red-100 text-red-600 flex items-center justify-center font-bold text-[10px]">
+                    PDF
+                  </div>
+                  <span className="font-bold text-slate-900 dark:text-white truncate">
+                    {planPdfName}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlanPdfName('');
+                    setPlanPdfFile(null);
+                  }}
+                  className="p-1 text-slate-400 hover:text-red-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Optionnel : joignez l’extrait du plan de coffrage, ferraillage ou réseau pour localiser exactement la non-conformité.
+              </p>
+            )}
+          </div>
+
           <div className="pt-2">
-            <label className="font-bold text-xs text-slate-700 block mb-1">
+            <label className="font-bold text-xs text-slate-700 dark:text-slate-300 block mb-1">
               Titre court de l'observation *
             </label>
             <input
@@ -607,12 +759,12 @@ function NewObservationContent() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex: Non-conformité ferraillage voile V12..."
-              className="w-full h-11 px-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary font-bold text-sm"
+              className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-bold text-sm"
             />
           </div>
 
           <div>
-            <label className="font-bold text-xs text-slate-700 block mb-1">
+            <label className="font-bold text-xs text-slate-700 dark:text-slate-300 block mb-1">
               Instructions & Détails techniques
             </label>
             <textarea
@@ -620,13 +772,13 @@ function NewObservationContent() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Précisez les mesures constatées, les actions requises et les références de plans..."
-              className="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary text-xs font-semibold leading-relaxed"
+              className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary text-xs font-semibold leading-relaxed"
             />
           </div>
         </section>
 
-        {/* Barre d'Action Fixe Basse (Dock tactique) */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 p-4 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl flex flex-col items-center">
+        {/* Barre d'Action Fixe Basse */}
+        <div className="fixed bottom-0 left-0 right-0 z-40 p-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col items-center">
           <div className="w-full max-w-2xl">
             <button
               type="submit"
@@ -635,7 +787,7 @@ function NewObservationContent() {
               <Send className="w-5 h-5" />
               <span>PUBLIER OBSERVATION</span>
             </button>
-            <p className="text-[11px] text-slate-500 font-semibold text-center mt-1.5">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold text-center mt-1.5">
               {isOffline
                 ? 'Mode hors-ligne actif • Mise en attente locale sécurisée'
                 : `Notifie immédiatement le responsable ${selectedLot?.companyName || 'de lot'}`}
@@ -643,6 +795,15 @@ function NewObservationContent() {
           </div>
         </div>
       </form>
+
+      {/* MODALE D'ANNOTATION DE LA PHOTO */}
+      {annotatingPhotoIndex !== null && photos[annotatingPhotoIndex] && (
+        <PhotoMarkupModal
+          photoUrl={photos[annotatingPhotoIndex].url}
+          onSave={handleSaveAnnotatedPhoto}
+          onClose={() => setAnnotatingPhotoIndex(null)}
+        />
+      )}
     </div>
   );
 }
@@ -660,4 +821,3 @@ export default function NewObservationPage() {
     </Suspense>
   );
 }
-
