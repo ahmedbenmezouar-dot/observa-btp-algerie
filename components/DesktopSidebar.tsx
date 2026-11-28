@@ -14,6 +14,7 @@ import {
   HardHat,
   CheckCircle2,
 } from 'lucide-react';
+import ThemeToggle from './ThemeToggle';
 
 export default function DesktopSidebar() {
   const pathname = usePathname();
@@ -64,7 +65,7 @@ export default function DesktopSidebar() {
 
       {/* Chantier Actif - Résumé latéral */}
       {activeChantier && (
-        <div className="mt-auto bg-slate-800/80 rounded-xl p-3.5 border border-slate-700/80">
+        <div className="mt-auto bg-slate-800/80 rounded-xl p-3.5 border border-slate-700/80 mb-3">
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-700">
             <span className="text-[10px] uppercase font-bold tracking-wider text-primary">
               Chantier Actif
@@ -96,6 +97,11 @@ export default function DesktopSidebar() {
           </div>
         </div>
       )}
+
+      {/* Bascule Jour / Nuit Sidebar */}
+      <div className="pt-2 border-t border-slate-800">
+        <ThemeToggle variant="pill" className="w-full justify-center" />
+      </div>
     </aside>
   );
 }

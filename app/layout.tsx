@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { AppProvider } from '../context/AppContext';
+import { ThemeProvider } from '../context/ThemeContext';
 import NetworkStatusBar from '../components/NetworkStatusBar';
 import Navbar from '../components/Navbar';
 import MobileDock from '../components/MobileDock';
@@ -27,20 +28,22 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr">
-      <body className="bg-canvas text-slate-900 min-h-screen flex flex-col font-sans">
-        <AppProvider>
-          <NetworkStatusBar />
-          <Navbar />
-          <div className="flex-1 flex w-full max-w-7xl mx-auto">
-            <DesktopSidebar />
-            <main className="flex-1 w-full pb-24 md:pb-8 p-4 md:p-6 overflow-x-hidden">
-              {children}
-            </main>
-          </div>
-          <MobileDock />
-          <RoleSelectorModal />
-        </AppProvider>
+    <html lang="fr" suppressHydrationWarning>
+      <body className="bg-canvas dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans transition-colors duration-200">
+        <ThemeProvider>
+          <AppProvider>
+            <NetworkStatusBar />
+            <Navbar />
+            <div className="flex-1 flex w-full max-w-7xl mx-auto">
+              <DesktopSidebar />
+              <main className="flex-1 w-full pb-24 md:pb-8 p-4 md:p-6 overflow-x-hidden">
+                {children}
+              </main>
+            </div>
+            <MobileDock />
+            <RoleSelectorModal />
+          </AppProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

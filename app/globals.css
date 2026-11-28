@@ -18,6 +18,49 @@
     color: #0F172A;
     font-family: var(--font-inter);
     -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  html.dark, html.dark body {
+    background-color: #0B0F19;
+    color: #F1F5F9;
+  }
+
+  /* Dark mode automatic styles for standard industrial containers */
+  html.dark .bg-white {
+    background-color: #131B2E !important;
+  }
+  html.dark .bg-slate-50 {
+    background-color: #0F172A !important;
+  }
+  html.dark .bg-slate-100 {
+    background-color: #1E293B !important;
+  }
+  html.dark .border-slate-200 {
+    border-color: #1E293B !important;
+  }
+  html.dark .border-slate-300 {
+    border-color: #334155 !important;
+  }
+  html.dark .text-slate-900 {
+    color: #F8FAFC !important;
+  }
+  html.dark .text-slate-800 {
+    color: #E2E8F0 !important;
+  }
+  html.dark .text-slate-700 {
+    color: #CBD5E1 !important;
+  }
+  html.dark .text-slate-600 {
+    color: #94A3B8 !important;
+  }
+  html.dark .text-slate-500 {
+    color: #64748B !important;
+  }
+  html.dark input, html.dark select, html.dark textarea {
+    background-color: #0F172A !important;
+    border-color: #334155 !important;
+    color: #F8FAFC !important;
   }
 
   body {

@@ -17,7 +17,7 @@ export default function MobileDock() {
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe transition-colors duration-200">
       <div className="flex items-center justify-around h-16 px-1">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
@@ -28,7 +28,7 @@ export default function MobileDock() {
               <div key={item.label} className="relative -top-3">
                 <Link
                   href={item.href}
-                  className="w-14 h-14 rounded-2xl bg-primary hover:bg-primary-hover active:scale-95 text-white flex items-center justify-center shadow-lg border-2 border-white transition-transform group"
+                  className="w-14 h-14 rounded-2xl bg-primary hover:bg-primary-hover active:scale-95 text-white flex items-center justify-center shadow-lg border-2 border-white dark:border-slate-800 transition-transform group"
                   aria-label="Créer une nouvelle observation terrain"
                 >
                   <Plus className="w-8 h-8 font-black group-hover:rotate-90 transition-transform duration-200" />
@@ -44,7 +44,7 @@ export default function MobileDock() {
               className={`flex-1 flex flex-col items-center justify-center py-1 transition-colors min-h-[44px] ${
                 isActive
                   ? 'text-primary font-bold'
-                  : 'text-slate-500 hover:text-slate-900'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
               }`}
             >
               <Icon className="w-5 h-5 mb-0.5" />
