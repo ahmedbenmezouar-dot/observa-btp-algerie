@@ -286,10 +286,10 @@ export default function ObservationsListPage() {
       </div>
 
       {/* 2. Onglets d'Affichage Unifiés */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex items-center gap-1 sm:gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar pb-px">
         <button
           onClick={() => setActiveTab('ALL')}
-          className={`h-11 px-4 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 ${
+          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
             activeTab === 'ALL'
               ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -301,19 +301,19 @@ export default function ObservationsListPage() {
 
         <button
           onClick={() => setActiveTab('JOURNAL')}
-          className={`h-11 px-4 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 ${
+          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
             activeTab === 'JOURNAL'
               ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           }`}
         >
           <Calendar className="w-4 h-4" />
-          <span>Journal Quotidien ({journalEntries.length} rapports)</span>
+          <span>Journal Quotidien ({journalEntries.length})</span>
         </button>
 
         <button
           onClick={() => setActiveTab('LOTS')}
-          className={`h-11 px-4 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 ${
+          className={`h-11 px-3.5 font-display font-bold text-xs uppercase tracking-wide border-b-2 transition-all flex items-center gap-2 shrink-0 whitespace-nowrap ${
             activeTab === 'LOTS'
               ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -322,14 +322,6 @@ export default function ObservationsListPage() {
           <Layers className="w-4 h-4" />
           <span>Par Corps d’État</span>
         </button>
-
-        <Link
-          href="/statistiques"
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-primary border border-orange-200 dark:border-orange-900 text-xs font-bold hover:bg-orange-100 dark:hover:bg-orange-900/60 transition-colors"
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          <span>Stats Entreprises</span>
-        </Link>
       </div>
 
       {/* 3. Barre de Filtres Avancés (pour l'onglet Réserves) */}
@@ -607,9 +599,9 @@ export default function ObservationsListPage() {
               </div>
             ) : (
               <form onSubmit={handleSaveJournalEntry} className="space-y-3.5 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5 text-[11px] h-4 leading-4 truncate">
                       Date du Rapport *
                     </label>
                     <input
@@ -617,19 +609,19 @@ export default function ObservationsListPage() {
                       required
                       value={entryDate}
                       onChange={(e) => setEntryDate(e.target.value)}
-                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                      className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
                     />
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      Effectif sur Site (Compagnons) *
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1.5 text-[11px] h-4 leading-4 truncate" title="Effectif sur Site (Compagnons) *">
+                      Effectif sur Site *
                     </label>
                     <input
                       type="number"
                       required
                       value={entryWorkforce}
                       onChange={(e) => setEntryWorkforce(Number(e.target.value))}
-                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
+                      className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-bold"
                     />
                   </div>
                 </div>

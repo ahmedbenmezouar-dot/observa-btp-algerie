@@ -24,6 +24,9 @@ import {
   ArrowRight,
   Bell,
   RefreshCw,
+  Plus,
+  X,
+  Briefcase,
 } from 'lucide-react';
 
 export default function ProfilAbonnementPage() {
@@ -41,6 +44,63 @@ export default function ProfilAbonnementPage() {
   const [nif, setNif] = useState('001916012345678');
   const [rc, setRc] = useState('16/00-0987654B19');
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // Création & Gestion d'Entreprise BTP
+  const [showCreateCompanyModal, setShowCreateCompanyModal] = useState(false);
+  const [newCompanyName, setNewCompanyName] = useState('');
+  const [newCompanyForme, setNewCompanyForme] = useState('SARL');
+  const [newCompanyActivity, setNewCompanyActivity] = useState('Entreprise Générale BTP & Travaux Publics');
+  const [newCompanyWilaya, setNewCompanyWilaya] = useState('Alger (16)');
+  const [newCompanyAddress, setNewCompanyAddress] = useState('');
+  const [newCompanyRC, setNewCompanyRC] = useState('');
+  const [newCompanyNIF, setNewCompanyNIF] = useState('');
+  const [newCompanyPhone, setNewCompanyPhone] = useState('+213 ');
+  const [newCompanyEmail, setNewCompanyEmail] = useState('');
+  const [newCompanyManager, setNewCompanyManager] = useState(currentUser.name);
+  const [createCompanySuccess, setCreateCompanySuccess] = useState(false);
+
+  const handleCreateCompany = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCompanyName.trim()) return;
+
+    const fullCompanyName = `${newCompanyForme} ${newCompanyName.trim()}`;
+    setCompany(fullCompanyName);
+    if (newCompanyRC) setRc(newCompanyRC);
+    if (newCompanyNIF) setNif(newCompanyNIF);
+    if (newCompanyAddress) setAddress(newCompanyAddress);
+    if (newCompanyWilaya) setWilaya(newCompanyWilaya);
+
+    // Sauvegarde locale
+    try {
+      const saved = localStorage.getItem('observa_created_companies');
+      const list = saved ? JSON.parse(saved) : [];
+      list.push({
+        name: fullCompanyName,
+        forme: newCompanyForme,
+        activity: newCompanyActivity,
+        wilaya: newCompanyWilaya,
+        address: newCompanyAddress,
+        rc: newCompanyRC,
+        nif: newCompanyNIF,
+        phone: newCompanyPhone,
+        email: newCompanyEmail,
+        manager: newCompanyManager,
+        createdAt: new Date().toISOString(),
+      });
+      localStorage.setItem('observa_created_companies', JSON.stringify(list));
+    } catch (err) {
+      console.error(err);
+    }
+
+    setCreateCompanySuccess(true);
+    setTimeout(() => {
+      setCreateCompanySuccess(false);
+      setShowCreateCompanyModal(false);
+      setNewCompanyName('');
+      setNewCompanyRC('');
+      setNewCompanyNIF('');
+    }, 1500);
+  };
 
   // Abonnement État
   const [subscription, setSubscription] = useState<SubscriptionInfo>({
@@ -299,10 +359,26 @@ export default function ProfilAbonnementPage() {
       {activeTab === 'PROFIL' && (
         <form onSubmit={handleSaveProfile} className="space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
-            <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
-              <Building2 className="w-5 h-5 text-primary" />
-              <span>Coordonnées de l'Utilisateur & Entité BTP</span>
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-primary" />
+                  <span>Coordonnées de l'Utilisateur & Entité BTP</span>
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Ces informations figureront sur les rapports PDF et fiches de réserves officielles
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCreateCompanyModal(true)}
+                className="h-10 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>+ Créer mon Entreprise</span>
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
@@ -735,6 +811,182 @@ export default function ProfilAbonnementPage() {
                   </button>
                 </div>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+      {/* Modal Créer Mon Entreprise */}
+      {showCreateCompanyModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 my-8 animate-fadeIn">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-orange-100 dark:bg-orange-950 text-primary flex items-center justify-center font-bold">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-extrabold text-base text-slate-900 dark:text-white">
+                    Créer mon Entreprise BTP
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Enregistrement d'une nouvelle entité BTP en Algérie
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateCompanyModal(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {createCompanySuccess ? (
+              <div className="p-6 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 rounded-2xl text-center space-y-2 text-xs font-bold">
+                <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+                <div className="text-sm font-extrabold">Entreprise créée avec succès !</div>
+                <div className="text-slate-600 dark:text-slate-300">
+                  L'entreprise a été enregistrée et sélectionnée comme entité active sur votre compte.
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleCreateCompany} className="space-y-3.5 text-xs">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Forme Juridique
+                    </label>
+                    <select
+                      value={newCompanyForme}
+                      onChange={(e) => setNewCompanyForme(e.target.value)}
+                      className="w-full h-11 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                    >
+                      <option value="SARL">SARL</option>
+                      <option value="EURL">EURL</option>
+                      <option value="SPA">SPA</option>
+                      <option value="SNC">SNC</option>
+                      <option value="ETS">ETS / Artisan</option>
+                      <option value="BET">BET (Bureau)</option>
+                    </select>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Nom de l'Entreprise *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ex: BTP El Moustakbal, Bat-Protect..."
+                      value={newCompanyName}
+                      onChange={(e) => setNewCompanyName(e.target.value)}
+                      className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Activité Principale / Corps d'État
+                  </label>
+                  <select
+                    value={newCompanyActivity}
+                    onChange={(e) => setNewCompanyActivity(e.target.value)}
+                    className="w-full h-11 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                  >
+                    <option value="Entreprise Générale BTP & Travaux Publics">🏢 Entreprise Générale BTP & Travaux Publics</option>
+                    <option value="Gros Œuvre, Fondations & Béton Armé">🧱 Gros Œuvre, Fondations & Béton Armé</option>
+                    <option value="Second Œuvre & Finition (Peinture, Faïence)">🎨 Second Œuvre & Finition (Peinture, Faïence)</option>
+                    <option value="Électricité Industrielle & Bâtiment">⚡ Électricité Industrielle & Bâtiment</option>
+                    <option value="Plomberie, Sanitaire & Climatisation VRV">💧 Plomberie, Sanitaire & Climatisation VRV</option>
+                    <option value="Étanchéité Terrasses & Isolations">🛡️ Étanchéité Terrasses & Isolations</option>
+                    <option value="Bureau d'Études Techniques (BET)">📐 Bureau d'Études Techniques (BET)</option>
+                    <option value="Bureau de Contrôle Technique (CTC / HSE)">🔍 Organisme de Contrôle CTC / Sécurité HSE</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Wilaya d'implantation
+                    </label>
+                    <input
+                      type="text"
+                      value={newCompanyWilaya}
+                      onChange={(e) => setNewCompanyWilaya(e.target.value)}
+                      placeholder="Ex: Alger (16), Oran (31)..."
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Téléphone Professionnel
+                    </label>
+                    <input
+                      type="text"
+                      value={newCompanyPhone}
+                      onChange={(e) => setNewCompanyPhone(e.target.value)}
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Registre de Commerce (RC)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 16/00-1234567B24"
+                      value={newCompanyRC}
+                      onChange={(e) => setNewCompanyRC(e.target.value)}
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                      Identifiant Fiscal (NIF)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: 002416098765432"
+                      value={newCompanyNIF}
+                      onChange={(e) => setNewCompanyNIF(e.target.value)}
+                      className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Adresse du Siège Social
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex: Cité 500 Logements, Bab Ezzouar, Alger"
+                    value={newCompanyAddress}
+                    onChange={(e) => setNewCompanyAddress(e.target.value)}
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-semibold"
+                  />
+                </div>
+
+                <div className="pt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateCompanyModal(false)}
+                    className="flex-1 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs shadow-md"
+                  >
+                    Valider & Enregistrer
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>
