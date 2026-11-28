@@ -33,6 +33,8 @@ import {
   Bell,
   Printer,
   ArrowRight,
+  RefreshCw,
+  UserCheck,
 } from 'lucide-react';
 
 export default function ObservationDetailPage() {
@@ -50,13 +52,29 @@ export default function ObservationDetailPage() {
 
   const observation = observations.find((o) => o.id === obsId);
 
+  const defaultFallbackLots = [
+    { id: 'lot-01', code: '01', name: 'Terrassement, Fondations & Béton Armé', companyName: 'SARL BTP El Moustakbal', managerName: 'Karim Mansouri', managerPhone: '+213 661 88 99 00' },
+    { id: 'lot-02', code: '02', name: 'Maçonnerie, Briques & Cloisonnement', companyName: 'EURL Bat-Briques DZ', managerName: 'Farid Hamidi', managerPhone: '+213 550 11 22 33' },
+    { id: 'lot-03', code: '03', name: 'Étanchéité Terrasses & Isolations', companyName: 'EURL Bat-Protect DZ', managerName: 'Samir Larbi', managerPhone: '+213 771 99 00 11' },
+    { id: 'lot-04', code: '04', name: 'Électricité Courants Forts / Faibles', companyName: 'EURL Electro-Alger Câblage', managerName: 'Nabil Toumi', managerPhone: '+213 550 44 33 22' },
+    { id: 'lot-05', code: '05', name: 'Plomberie Sanitaire, Évacuation & CVC', companyName: 'SARL Hydro-Fluides Algérie', managerName: 'Tariq Benali', managerPhone: '+213 660 77 11 22' },
+    { id: 'lot-06', code: '06', name: 'Revêtements Sols & Murs (Faïence)', companyName: 'EURL Céramique Tipaza', managerName: 'Amine Kaci', managerPhone: '+213 662 33 44 55' },
+    { id: 'lot-07', code: '07', name: 'Menuiserie Aluminium / PVC', companyName: 'SARL Vitr-Alu Mitidja', managerName: 'Yacine Belkacem', managerPhone: '+213 770 12 34 56' },
+    { id: 'lot-08', code: '08', name: 'Voirie & Réseaux Divers (VRD)', companyName: 'SARL Aménagement VRD Centre', managerName: 'Mourad Cherif', managerPhone: '+213 555 88 77 66' },
+  ];
+
+  const allLots = (activeChantier?.lots && activeChantier.lots.length > 0)
+    ? activeChantier.lots
+    : defaultFallbackLots;
+
   // Modales
   const [isRefusalModalOpen, setIsRefusalModalOpen] = useState(false);
   const [refusalReason, setRefusalReason] = useState(
     'Ce lot n’est pas sous la responsabilité de notre entreprise'
   );
   const [isMoeModalOpen, setIsMoeModalOpen] = useState(false);
-  const [moeDecision, setMoeDecision] = useState<'VALIDER' | 'MAINTENIR' | 'OS' | 'DEROGATION'>('VALIDER');
+  const [moeDecision, setMoeDecision] = useState<'VALIDER' | 'MAINTENIR' | 'OS' | 'DEROGATION' | 'REASSIGNER' | 'ANNULER'>('VALIDER');
+  const [selectedReassignLotId, setSelectedReassignLotId] = useState('');
   const [moeInstruction, setMoeInstruction] = useState('');
   const [moeDeadline, setMoeDeadline] = useState('48h');
   const [reminderSent, setReminderSent] = useState(false);
@@ -213,6 +231,7 @@ export default function ObservationDetailPage() {
   const handleMoeSubmitDecision = () => {
     let nextStatus: ObservationStatus = observation.status;
     let commentMsg = '';
+    let updatedLotInfo = {};
 
     if (moeDecision === 'VALIDER') {
       nextStatus = 'VALIDEE';
@@ -222,10 +241,27 @@ export default function ObservationDetailPage() {
       commentMsg = `Réserve maintenue. Reprise sous ${moeDeadline} imposée. Consigne : ${moeInstruction || 'Travail non satisfaisant à reprendre.'}`;
     } else if (moeDecision === 'OS') {
       nextStatus = 'ORDRE_SERVICE';
-      commentMsg = `Émission d’un Ordre de Service (OS) exécutoire avec mise en demeure et pénalités. Note : ${moeInstruction}`;
+      commentMsg = `Rejet de contestation : Ordre de Service (OS) exécutoire émis avec mise en demeure et pénalités de retard. Note : ${moeInstruction || 'Exécution immédiate imposée.'}`;
     } else if (moeDecision === 'DEROGATION') {
       nextStatus = 'VALIDEE';
       commentMsg = `Dérogation technique exceptionnelle accordée après avis BET. Réserve clôturée avec tolérance. ${moeInstruction}`;
+    } else if (moeDecision === 'ANNULER') {
+      nextStatus = 'ANNULEE';
+      commentMsg = `Contestation acceptée par la Maîtrise d'Œuvre. Réserve annulée et classée sans suite (dégage la responsabilité du sous-traitant). Motif : ${moeInstruction || 'Constat caduc ou intervention hors lot.'}`;
+    } else if (moeDecision === 'REASSIGNER') {
+      const targetLot = allLots.find((l) => l.id === selectedReassignLotId) || allLots[0];
+      if (targetLot) {
+        nextStatus = 'OUVERTE';
+        commentMsg = `Réserve réassignée au Lot ${targetLot.code} (${targetLot.name}) • Entreprise ${targetLot.companyName} suite à arbitrage MOE. Responsable : ${targetLot.managerName} (${targetLot.managerPhone}). Note : ${moeInstruction || 'Erreur d’imputation rectifiée.'}`;
+        updatedLotInfo = {
+          lotId: targetLot.id,
+          lotCode: targetLot.code,
+          lotName: targetLot.name,
+          assignedLotCompany: targetLot.companyName,
+          assignedContactName: targetLot.managerName,
+          assignedPhone: targetLot.managerPhone,
+        };
+      }
     }
 
     const newAction: ActionHistory = {
@@ -242,14 +278,19 @@ export default function ObservationDetailPage() {
           ? 'DEROGATION'
           : moeDecision === 'OS'
           ? 'ORDRE_SERVICE'
+          : moeDecision === 'REASSIGNER'
+          ? 'REASSIGNATION'
+          : moeDecision === 'ANNULER'
+          ? 'ANNULATION'
           : 'COMMENTAIRE',
       timestamp: new Date().toISOString(),
       comment: commentMsg,
-      deadline: moeDeadline,
+      deadline: moeDecision === 'OS' || moeDecision === 'MAINTENIR' ? moeDeadline : undefined,
     };
 
     const updated = {
       ...observation,
+      ...updatedLotInfo,
       status: nextStatus,
       updatedAt: new Date().toISOString(),
       actions: [...observation.actions, newAction],
@@ -497,6 +538,8 @@ export default function ObservationDetailPage() {
               ? 'bg-amber-100 text-amber-800 border border-amber-300'
               : observation.status === 'REFUSEE'
               ? 'bg-red-100 text-red-800 border border-red-300'
+              : observation.status === 'ANNULEE'
+              ? 'bg-slate-200 text-slate-700 border border-slate-400'
               : 'bg-slate-100 text-slate-700 border border-slate-300'
           }`}>
             {observation.status === 'VALIDEE'
@@ -509,6 +552,8 @@ export default function ObservationDetailPage() {
               ? '⚠️ Contestée / Arbitrage'
               : observation.status === 'ORDRE_SERVICE'
               ? '🚨 Sous Ordre de Service'
+              : observation.status === 'ANNULEE'
+              ? '✕ Annulée / Sans suite'
               : '📢 Nouvelle Réserve Émise'}
           </span>
         </div>
@@ -729,6 +774,23 @@ export default function ObservationDetailPage() {
             </div>
           </div>
         )}
+
+        {/* STATUT 6 : CONTESTATION ACCEPTÉE / ANNULÉE (ANNULEE) */}
+        {observation.status === 'ANNULEE' && (
+          <div className="p-4 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-slate-600 shrink-0" />
+              <div>
+                <p className="font-extrabold text-slate-950">
+                  Contestation acceptée • Réserve annulée et classée sans suite
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  Le Maître d’Œuvre a validé votre motif de contestation. Votre entreprise est entièrement déchargée de cette réserve.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 5. DÉCISION DONNEUR D'ORDRE (MOE, BET & CTC) (Conditionnée selon le statut) */}
@@ -892,46 +954,54 @@ export default function ObservationDetailPage() {
         {/* CAS D : STATUT REFUSEE (L'entreprise a contesté -> Arbitrage MOE) */}
         {observation.status === 'REFUSEE' && (
           <div className="space-y-3">
-            <div className="p-3 bg-red-950/60 border border-red-500/40 rounded-xl text-xs text-red-200">
-              <span className="font-black text-white">Arbitrage de contestation : </span>
-              L’entreprise refuse la prise en charge. En tant que MOE, vous devez trancher le litige :
+            <div className="p-3.5 bg-red-950/60 border border-red-500/40 rounded-xl text-xs text-red-200 space-y-1">
+              <div className="flex items-center gap-2 font-black text-white">
+                <AlertOctagon className="w-4 h-4 text-red-400" />
+                <span>Arbitrage suite à contestation du sous-traitant :</span>
+              </div>
+              <p className="text-[11px] text-red-300">
+                L’entreprise a refusé la prise en charge. En tant que Maître d’Œuvre (MOE), tranchez directement selon la réalité du chantier :
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <button
-                onClick={() => {
-                  setMoeDecision('MAINTENIR');
-                  setIsMoeModalOpen(true);
-                }}
-                className="p-3 rounded-xl bg-slate-800 hover:bg-red-950/60 border border-slate-700 text-left transition-all"
-              >
-                <Clock className="w-5 h-5 text-amber-400 mb-1" />
-                <div className="font-extrabold text-white">Maintenir l’Exigence</div>
-                <div className="text-[10px] text-slate-400">Imposer reprise sous 48h</div>
-              </button>
-
+              {/* Option 1 : Passer directement en OS exécutoire */}
               <button
                 onClick={() => {
                   setMoeDecision('OS');
                   setIsMoeModalOpen(true);
                 }}
-                className="p-3 rounded-xl bg-slate-800 hover:bg-orange-950/60 border border-slate-700 text-left transition-all"
+                className="p-3.5 rounded-xl bg-orange-950/60 hover:bg-orange-900 border border-orange-600/50 text-left transition-all group"
               >
-                <FileText className="w-5 h-5 text-orange-400 mb-1" />
-                <div className="font-extrabold text-white">Passer en OS</div>
-                <div className="text-[10px] text-slate-400">Ordre exécutoire formel</div>
+                <FileText className="w-5 h-5 text-orange-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Rejeter Refus & Passer en OS</div>
+                <div className="text-[10px] text-orange-300">Injonction exécutoire immédiate avec astreinte</div>
               </button>
 
+              {/* Option 2 : Réassigner à la bonne entreprise */}
               <button
                 onClick={() => {
-                  setMoeDecision('DEROGATION');
+                  setMoeDecision('REASSIGNER');
                   setIsMoeModalOpen(true);
                 }}
-                className="p-3 rounded-xl bg-slate-800 hover:bg-blue-950/60 border border-slate-700 text-left transition-all"
+                className="p-3.5 rounded-xl bg-blue-950/60 hover:bg-blue-900 border border-blue-600/50 text-left transition-all group"
               >
-                <FileCheck className="w-5 h-5 text-blue-400 mb-1" />
-                <div className="font-extrabold text-white">Classer / Dérogation</div>
-                <div className="text-[10px] text-slate-400">Accepter l’argument</div>
+                <RefreshCw className="w-5 h-5 text-blue-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Réassigner à la Bonne Entreprise</div>
+                <div className="text-[10px] text-blue-300">Transférer la réserve au bon Corps d’État</div>
+              </button>
+
+              {/* Option 3 : Accepter contestation et annuler la réserve */}
+              <button
+                onClick={() => {
+                  setMoeDecision('ANNULER');
+                  setIsMoeModalOpen(true);
+                }}
+                className="p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-left transition-all group"
+              >
+                <CheckCircle2 className="w-5 h-5 text-emerald-400 mb-1 group-hover:scale-110 transition-transform" />
+                <div className="font-black text-white">Accepter Contestation (Annuler Réserve)</div>
+                <div className="text-[10px] text-slate-300">Non imputable à l’entreprise : décharge totale</div>
               </button>
             </div>
           </div>
@@ -951,6 +1021,19 @@ export default function ObservationDetailPage() {
               <Printer className="w-4 h-4 text-slate-700" />
               <span>Imprimer le PV de Levée</span>
             </button>
+          </div>
+        )}
+
+        {/* CAS F : STATUT ANNULEE (Réserve annulée suite à contestation) */}
+        {observation.status === 'ANNULEE' && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-300">
+            <div>
+              <p className="font-extrabold text-white">Réserve Annulée et Classée sans Suite</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">La contestation du sous-traitant a été jugée recevable par la Maîtrise d’Œuvre. Aucune pénalité applicable.</p>
+            </div>
+            <span className="px-3 py-1.5 rounded-lg bg-slate-700 text-slate-300 text-xs font-bold shrink-0">
+              Dossier Classé Sans Suite
+            </span>
           </div>
         )}
       </section>
@@ -1121,20 +1204,8 @@ export default function ObservationDetailPage() {
                   }`}
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-1" />
-                  <div>Valider & Clôturer</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setMoeDecision('MAINTENIR')}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'MAINTENIR'
-                      ? 'border-amber-600 bg-amber-50 text-amber-900 font-bold'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  <Clock className="w-4 h-4 text-amber-600 mb-1" />
-                  <div>Maintenir Réserve</div>
+                  <div className="font-black">Valider & Clôturer</div>
+                  <div className="text-[10px] text-slate-400">Levée conforme</div>
                 </button>
 
                 <button
@@ -1147,46 +1218,88 @@ export default function ObservationDetailPage() {
                   }`}
                 >
                   <FileText className="w-4 h-4 text-orange-600 mb-1" />
-                  <div>Émettre un OS</div>
+                  <div className="font-black">Émettre un OS</div>
+                  <div className="text-[10px] text-slate-400">Ordre exécutoire / Astreinte</div>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setMoeDecision('DEROGATION')}
+                  onClick={() => setMoeDecision('REASSIGNER')}
                   className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    moeDecision === 'DEROGATION'
+                    moeDecision === 'REASSIGNER'
                       ? 'border-blue-600 bg-blue-50 text-blue-900 font-bold'
                       : 'border-slate-200 text-slate-700'
                   }`}
                 >
-                  <FileCheck className="w-4 h-4 text-blue-600 mb-1" />
-                  <div>Dérogation BET</div>
+                  <RefreshCw className="w-4 h-4 text-blue-600 mb-1" />
+                  <div className="font-black">Réassigner l’Entreprise</div>
+                  <div className="text-[10px] text-slate-400">Transférer à un autre lot</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMoeDecision('ANNULER')}
+                  className={`p-3 rounded-xl border-2 text-left transition-all ${
+                    moeDecision === 'ANNULER'
+                      ? 'border-slate-800 bg-slate-100 text-slate-900 font-bold'
+                      : 'border-slate-200 text-slate-700'
+                  }`}
+                >
+                  <XCircle className="w-4 h-4 text-slate-600 mb-1" />
+                  <div className="font-black">Accepter Contestation</div>
+                  <div className="text-[10px] text-slate-400">Annuler / Sans suite</div>
                 </button>
               </div>
             </div>
 
-            {/* Délai imposé */}
-            <div className="space-y-1.5">
-              <label className="font-extrabold text-xs text-slate-700 uppercase">
-                2. Délai Impératif Accordé :
-              </label>
-              <div className="grid grid-cols-4 gap-2 text-xs">
-                {['Immédiat', '24h', '48h', '7 jours'].map((d) => (
-                  <button
-                    type="button"
-                    key={d}
-                    onClick={() => setMoeDeadline(d)}
-                    className={`h-10 rounded-lg font-bold border transition-all ${
-                      moeDeadline === d
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {d}
-                  </button>
-                ))}
+            {/* Si REASSIGNER : Sélection du nouveau lot et entreprise */}
+            {moeDecision === 'REASSIGNER' && (
+              <div className="space-y-2 p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl animate-fadeIn">
+                <label className="font-extrabold text-xs text-blue-950 flex items-center gap-1.5 uppercase">
+                  <Building className="w-4 h-4 text-blue-600" />
+                  <span>Sélectionner la nouvelle entreprise responsable :</span>
+                </label>
+                <select
+                  value={selectedReassignLotId || observation.lotId}
+                  onChange={(e) => setSelectedReassignLotId(e.target.value)}
+                  className="w-full p-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {allLots.map((lot) => (
+                    <option key={lot.id} value={lot.id}>
+                      Lot {lot.code} : {lot.name} — {lot.companyName} ({lot.managerName})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-blue-800">
+                  La réserve sera transférée à ce corps d’état et replacée au statut « Ouverte » pour prise en charge.
+                </p>
               </div>
-            </div>
+            )}
+
+            {/* Délai imposé (affiché uniquement si OS ou MAINTENIR) */}
+            {(moeDecision === 'OS' || moeDecision === 'MAINTENIR') && (
+              <div className="space-y-1.5 animate-fadeIn">
+                <label className="font-extrabold text-xs text-slate-700 uppercase">
+                  2. Délai Impératif Accordé :
+                </label>
+                <div className="grid grid-cols-4 gap-2 text-xs">
+                  {['Immédiat', '24h', '48h', '7 jours'].map((d) => (
+                    <button
+                      type="button"
+                      key={d}
+                      onClick={() => setMoeDeadline(d)}
+                      className={`h-10 rounded-lg font-bold border transition-all ${
+                        moeDeadline === d
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Consigne écrite */}
             <div className="space-y-1.5">

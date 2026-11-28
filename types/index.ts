@@ -62,7 +62,8 @@ export type ObservationStatus =
   | 'A_VALIDER'    // Travaux réalisés + photo levée soumise
   | 'VALIDEE'      // Validée par MOE / CTC (fermée)
   | 'REFUSEE'      // Refusée / Contestée par le sous-traitant
-  | 'ORDRE_SERVICE'; // Escaladée en Ordre de Service (OS) par MOE
+  | 'ORDRE_SERVICE' // Escaladée en Ordre de Service (OS) par MOE
+  | 'ANNULEE';     // Annulée / Classée sans suite après contestation acceptée
 
 export interface PhotoRecord {
   id: string;
@@ -90,7 +91,9 @@ export interface ActionHistory {
     | 'ORDRE_SERVICE'
     | 'COMMENTAIRE'
     | 'RELANCE_MOE'
-    | 'DEROGATION';
+    | 'DEROGATION'
+    | 'REASSIGNATION'
+    | 'ANNULATION';
   timestamp: string;
   comment?: string;
   photoUrl?: string;

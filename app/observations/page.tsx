@@ -237,6 +237,18 @@ export default function ObservationsListPage() {
             Contestée
           </span>
         );
+      case 'ORDRE_SERVICE':
+        return (
+          <span className="px-2 py-0.5 rounded bg-orange-100 text-orange-900 border border-orange-400 text-[10px] font-extrabold uppercase">
+            Ordre Service (OS)
+          </span>
+        );
+      case 'ANNULEE':
+        return (
+          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 text-[10px] font-extrabold uppercase">
+            Annulée / Classée
+          </span>
+        );
       default:
         return null;
     }
