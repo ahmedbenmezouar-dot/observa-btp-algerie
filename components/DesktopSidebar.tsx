@@ -14,6 +14,7 @@ import {
   HardHat,
   CheckCircle2,
   BarChart3,
+  Sparkles,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
@@ -23,11 +24,12 @@ export default function DesktopSidebar() {
 
   const links = [
     { label: 'Tableau de bord Chantiers', href: '/', icon: Building2 },
+    { label: 'Promotion Immobilière (VEFA)', href: '/promotion', icon: Sparkles },
     { label: 'Journal des Observations', href: '/observations', icon: ClipboardList },
     { label: 'Statistiques & Performance', href: '/statistiques', icon: BarChart3 },
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
-    { label: 'Profil & Abonnement BTP', href: '/profil', icon: Users },
+    { label: 'Profil & Entreprise BTP', href: '/profil', icon: Users },
   ];
 
   return (

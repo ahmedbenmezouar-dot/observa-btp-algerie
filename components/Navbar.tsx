@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield } from 'lucide-react';
+import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
@@ -59,6 +59,15 @@ export default function Navbar() {
               <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
+
+          {/* Raccourci vers Promotion Immobilière Standing */}
+          <Link
+            href="/promotion"
+            className="hidden lg:flex items-center gap-1.5 h-9 px-3 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-primary border border-orange-200 dark:border-orange-800 text-xs font-black hover:bg-primary hover:text-white transition-all shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Promotion VEFA</span>
+          </Link>
         </div>
 
         {/* Profil Actif & Changement de Rôle */}

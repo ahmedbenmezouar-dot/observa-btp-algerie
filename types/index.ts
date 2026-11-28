@@ -219,3 +219,61 @@ export interface EntrepriseStats {
   realizationRatePercent: number; // Taux de réalisation / levée (%)
   avgResolutionDays: number;
 }
+
+// --- MODULE SPÉCIAL PROMOTION IMMOBILIÈRE (STANDING / VEFA) ---
+export type StatutLogement = 
+  | 'EN_FINITIONS'         // Travaux de second œuvre en cours
+  | 'RESERVES_EN_COURS'    // Réserves signalées (peinture, alu, carrelage...)
+  | 'PRET_A_LIVRER'        // 0 réserve, prêt pour remise des clés
+  | 'CLES_REMISES';        // Clés remises, PV de livraison signé avec l'acquéreur
+
+export interface PieceInspection {
+  id: string;
+  nom: string; // "Entrée & Dégagement", "Salon / Séjour", "Cuisine", "Salle de Bain", "Suite Parentale", "Chambre 1", "Balcon"
+  conforme: boolean;
+  reservesCount: number;
+  remarques?: string;
+}
+
+export interface AcquereurPromotion {
+  nom: string;
+  telephone: string;
+  email?: string;
+  dateReservation?: string;
+  dateVisitePreLivraison?: string;
+  dateRemiseCles?: string;
+  optionsTMA?: string[]; // "Marbre d'Alicante", "Climatisation VRV gainable", "Cuisine équipée Italienne", "Vidéophone IP"
+}
+
+export interface LogementPromotion {
+  id: string;
+  numero: string; // "A101", "A202", "B401", "PENTHOUSE-01"
+  bloc: string;   // "Bloc A", "Bloc B"
+  etage: number;  // 0 pour RDC, 1, 2, 3...
+  type: 'F2' | 'F3' | 'F4' | 'F5' | 'DUPLEX' | 'PENTHOUSE';
+  surfaceM2: number;
+  boxParking?: string; // "Box N°12 (Sous-sol -1)"
+  statut: StatutLogement;
+  acquereur?: AcquereurPromotion;
+  pieces: PieceInspection[];
+  totalReserves: number;
+  reservesLevees: number;
+  compteurs?: {
+    electriciteSonelgaz?: string;
+    gazSonelgaz?: string;
+    eauSeorAde?: string;
+  };
+  nombreJeuxCles?: number;
+}
+
+export interface PartieCommuneStanding {
+  id: string;
+  titre: string;
+  categorie: 'EAU_HYDROPHORE' | 'GROUPE_ELECTROGENE' | 'ASCENSEURS' | 'ACCUEIL_SECURITE' | 'PARKING_SOUS_SOL';
+  description: string;
+  conforme: boolean;
+  statut: 'CONFORME' | 'A_VERIFIER' | 'EN_COURS_ESSAI';
+  prestataire: string;
+  dateDernierEssai: string;
+  details: string;
+}

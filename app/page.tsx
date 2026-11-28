@@ -93,6 +93,36 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {/* 1.5. NOUVEAU MODULE SPÉCIAL PROMOTION IMMOBILIÈRE */}
+      <section className="bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 rounded-2xl p-4 md:p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fadeIn">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0 shadow-inner">
+            <Sparkles className="w-6 h-6 text-white" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-display font-black text-base text-white">
+                Module Spécial Promotion Immobilière (VEFA Standing)
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white text-orange-700 text-[10px] font-black uppercase">
+                Nouveau
+              </span>
+            </div>
+            <p className="text-xs text-orange-100 mt-0.5">
+              Suivi logement par logement, options TMA acquéreurs, bâche à eau, groupe électrogène & génération de PV de remise des clés officiel.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/promotion"
+          className="h-10 px-4 bg-white text-orange-600 hover:bg-orange-50 rounded-xl font-display font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0 active:scale-95"
+        >
+          <span>Ouvrir l'Espace Promotion</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </section>
+
       {/* 2. Dalles Métriques & Indicateurs Clés (KPI) */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Chantiers en cours */}
