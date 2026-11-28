@@ -1,0 +1,428 @@
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useApp } from '../context/AppContext';
+import {
+  Building2,
+  AlertTriangle,
+  ClipboardList,
+  CheckCircle2,
+  Search,
+  SlidersHorizontal,
+  ArrowRight,
+  Plus,
+  ShieldAlert,
+  MapPin,
+  Clock,
+  Sparkles,
+  ChevronRight,
+  HardHat,
+} from 'lucide-react';
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const { chantiers, observations, currentUser, switchChantier, setIsRoleModalOpen } = useApp();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedWilaya, setSelectedWilaya] = useState<string>('ALL');
+  const [selectedProgramme, setSelectedProgramme] = useState<string>('ALL');
+  const [onlyHse, setOnlyHse] = useState<boolean>(false);
+
+  // KPIs
+  const totalChantiers = chantiers.length;
+  const totalOpenObservations = observations.filter(o => o.status !== 'VALIDEE').length;
+  const totalUrgentHse = observations.filter(
+    o => (o.severity === 'URGENT_HSE' || o.severity === 'ARRET_CTC') && o.status !== 'VALIDEE'
+  ).length;
+  const totalResolved = observations.filter(o => o.status === 'VALIDEE').length;
+  const resolutionRate =
+    observations.length > 0
+      ? Math.round((totalResolved / observations.length) * 100)
+      : 100;
+
+  // Filtrage
+  const filteredChantiers = useMemo(() => {
+    return chantiers.filter(c => {
+      const matchSearch =
+        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.commune.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.wilaya.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.clientName.toLowerCase().includes(searchQuery.toLowerCase());
+
+      const matchWilaya = selectedWilaya === 'ALL' || c.wilayaNumber === selectedWilaya;
+      const matchProgramme = selectedProgramme === 'ALL' || c.programmeType === selectedProgramme;
+      const matchHse = !onlyHse || c.urgentHseCount > 0;
+
+      return matchSearch && matchWilaya && matchProgramme && matchHse;
+    });
+  }, [chantiers, searchQuery, selectedWilaya, selectedProgramme, onlyHse]);
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Bannière Profil & Rôle Actif */}
+      <section className="bg-white rounded-2xl p-4 md:p-5 border border-slate-200 shadow-industrial flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-14 h-14 rounded-2xl bg-orange-100 flex items-center justify-center text-primary font-bold shadow-xs shrink-0 ring-4 ring-orange-50">
+            <HardHat className="w-8 h-8" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-display font-extrabold text-lg text-slate-900">
+                {currentUser.name}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-primary text-white text-[10px] font-extrabold uppercase">
+                {currentUser.role}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 font-semibold">
+              {currentUser.roleLabel} • {currentUser.company} ({currentUser.wilaya})
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsRoleModalOpen(true)}
+            className="w-full sm:w-auto h-11 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+          >
+            <span>Basculer de Rôle</span>
+            <ChevronRight className="w-4 h-4 text-orange-400" />
+          </button>
+        </div>
+      </section>
+
+      {/* 2. Dalles Métriques & Indicateurs Clés (KPI) */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Chantiers en cours */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-industrial flex flex-col justify-between min-h-[105px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+              Chantiers
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <Building2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-display font-extrabold text-3xl text-slate-900">
+              {totalChantiers}
+            </span>
+            <span className="text-xs font-bold text-slate-500">Actifs</span>
+          </div>
+        </div>
+
+        {/* Réserves Ouvertes */}
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-industrial flex flex-col justify-between min-h-[105px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+              Réserves
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+              <ClipboardList className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-display font-extrabold text-3xl text-slate-900">
+              {totalOpenObservations}
+            </span>
+            <span className="text-xs font-bold text-slate-500">À traiter</span>
+          </div>
+        </div>
+
+        {/* Urgences HSE / CTC */}
+        <div className="bg-red-600 text-white p-4 rounded-xl shadow-md flex flex-col justify-between min-h-[105px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-red-100">
+              Urgences HSE / CTC
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-red-700 text-white flex items-center justify-center">
+              <ShieldAlert className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-display font-extrabold text-3xl text-white">
+              {totalUrgentHse}
+            </span>
+            <span className="text-xs font-bold text-red-100">Critiques</span>
+          </div>
+        </div>
+
+        {/* Taux de Résolution */}
+        <div className="bg-emerald-600 text-white p-4 rounded-xl shadow-md flex flex-col justify-between min-h-[105px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-100">
+              Taux Résolution
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="font-display font-extrabold text-3xl text-white">
+              {resolutionRate}%
+            </span>
+            <span className="text-xs font-bold text-emerald-100">Clôturées</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Barre de Recherche et Filtres par Wilaya / Type */}
+      <section className="bg-white p-4 rounded-2xl border border-slate-200 shadow-industrial space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          {/* Recherche */}
+          <div className="relative flex-1">
+            <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher par nom de chantier, commune, AADL..."
+              className="w-full h-11 pl-11 pr-4 bg-slate-50 text-slate-900 placeholder:text-slate-400 text-sm font-semibold rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white"
+            />
+          </div>
+
+          {/* Nouveau Chantier Action */}
+          <Link
+            href="/chantiers/new"
+            className="h-11 px-4 bg-primary hover:bg-primary-hover active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Nouveau Chantier</span>
+          </Link>
+        </div>
+
+        {/* Chips de filtres rapides */}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1">
+            Filtres :
+          </span>
+
+          <button
+            onClick={() => setSelectedWilaya('ALL')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 ${
+              selectedWilaya === 'ALL'
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Toutes Wilayas
+          </button>
+
+          <button
+            onClick={() => setSelectedWilaya(selectedWilaya === '16' ? 'ALL' : '16')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 ${
+              selectedWilaya === '16'
+                ? 'bg-primary text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Alger (16)
+          </button>
+
+          <button
+            onClick={() => setSelectedWilaya(selectedWilaya === '31' ? 'ALL' : '31')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 ${
+              selectedWilaya === '31'
+                ? 'bg-primary text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Oran (31)
+          </button>
+
+          <button
+            onClick={() => setSelectedWilaya(selectedWilaya === '25' ? 'ALL' : '25')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 ${
+              selectedWilaya === '25'
+                ? 'bg-primary text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            Constantine (25)
+          </button>
+
+          <button
+            onClick={() => setSelectedProgramme(selectedProgramme === 'AADL' ? 'ALL' : 'AADL')}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 ${
+              selectedProgramme === 'AADL'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            AADL
+          </button>
+
+          <button
+            onClick={() => setOnlyHse(!onlyHse)}
+            className={`h-8 px-3 rounded-lg text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 ${
+              onlyHse
+                ? 'bg-red-600 text-white shadow-xs'
+                : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+            }`}
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>Alertes HSE</span>
+          </button>
+
+          {(selectedWilaya !== 'ALL' || selectedProgramme !== 'ALL' || onlyHse || searchQuery) && (
+            <button
+              onClick={() => {
+                setSelectedWilaya('ALL');
+                setSelectedProgramme('ALL');
+                setOnlyHse(false);
+                setSearchQuery('');
+              }}
+              className="h-8 px-2.5 text-xs font-bold text-slate-500 hover:text-slate-900 underline shrink-0"
+            >
+              Réinitialiser
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Liste des Projets & Chantiers */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display font-extrabold text-lg text-slate-900">
+              Projets de Construction Actifs
+            </h2>
+            <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-xs font-black">
+              {filteredChantiers.length} / {chantiers.length}
+            </span>
+          </div>
+          <span className="text-xs text-slate-500 font-bold hidden sm:inline">
+            Classés par urgence technique
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredChantiers.map((chantier) => {
+            return (
+              <article
+                key={chantier.id}
+                className="bg-white rounded-2xl border border-slate-200 shadow-industrial overflow-hidden flex flex-col hover:border-slate-300 transition-all group"
+              >
+                {/* Header Visuel */}
+                <div className="relative h-32 bg-slate-800 flex items-end p-4">
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/60 to-transparent z-10" />
+                  
+                  {/* Image de fond illustrative par projet */}
+                  <img
+                    src={
+                      chantier.programmeType === 'AADL'
+                        ? 'https://images.unsplash.com/photo-1541888946425-d0fbb1861593?auto=format&fit=crop&w=600&q=80'
+                        : chantier.wilayaNumber === '31'
+                        ? 'https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80'
+                        : chantier.wilayaNumber === '25'
+                        ? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80'
+                        : 'https://images.unsplash.com/photo-1590069261209-f8e9b8642343?auto=format&fit=crop&w=600&q=80'
+                    }
+                    alt={chantier.name}
+                    className="absolute inset-0 w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-300"
+                  />
+
+                  {/* Badges en haut */}
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-20">
+                    <span className="px-2.5 py-1 bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-extrabold rounded-lg uppercase tracking-wider">
+                      {chantier.wilaya} ({chantier.wilayaNumber})
+                    </span>
+                    {chantier.urgentHseCount > 0 && (
+                      <span className="px-2 py-1 bg-red-600 text-white text-[10px] font-black rounded-lg flex items-center gap-1 shadow-sm animate-pulse">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        <span>{chantier.urgentHseCount} HSE / CTC</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Nom & Avancement */}
+                  <div className="relative z-20 w-full flex items-end justify-between">
+                    <div className="min-w-0 pr-2">
+                      <h3 className="font-display font-extrabold text-base text-white truncate leading-tight">
+                        {chantier.name}
+                      </h3>
+                      <p className="text-xs text-slate-300 truncate">
+                        {chantier.commune}
+                      </p>
+                    </div>
+                    <div className="bg-primary px-2.5 py-1 rounded-lg text-white font-extrabold text-xs shrink-0 shadow-sm">
+                      {chantier.progressPercent}%
+                    </div>
+                  </div>
+                </div>
+
+                {/* Détails Corps d'état & Lots */}
+                <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                          Maître d’ouvrage
+                        </span>
+                        <span className="font-bold text-slate-800 truncate block">
+                          {chantier.clientName}
+                        </span>
+                      </div>
+                      <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                          Contrôle CTC
+                        </span>
+                        <span className="font-bold text-emerald-700 truncate block">
+                          {chantier.ctcBureau}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-slate-600 font-semibold">
+                        {chantier.lots.length} lots techniques actifs
+                      </span>
+                      <span className="font-extrabold text-orange-600">
+                        {chantier.activeObservationsCount} réserves à lever
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Actions boutons */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        switchChantier(chantier.id);
+                        router.push('/observations');
+                      }}
+                      className="flex-1 h-11 bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all uppercase tracking-wide"
+                    >
+                      <span>Ouvrir Chantier</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <Link
+                      href={`/observations/new?chantierId=${chantier.id}`}
+                      className="w-11 h-11 bg-orange-100 hover:bg-orange-200 active:scale-95 text-primary rounded-xl flex items-center justify-center transition-colors"
+                      title="Créer une réserve directement sur ce chantier"
+                    >
+                      <Plus className="w-5 h-5 font-black" />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {filteredChantiers.length === 0 && (
+          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-3">
+            <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
+            <h3 className="font-display font-bold text-base text-slate-900">
+              Aucun chantier ne correspond aux filtres sélectionnés
+            </h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Essayez de désactiver le filtre Wilaya ou le mot-clé de recherche pour afficher les autres chantiers.
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

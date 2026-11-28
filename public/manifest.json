@@ -1,0 +1,21 @@
+{
+  "name": "OBSERVA BTP Algérie",
+  "short_name": "OBSERVA DZ",
+  "description": "Suivi des observations et réserves de chantier BTP en Algérie",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#F97316",
+  "icons": [
+    {
+      "src": "https://lh3.googleusercontent.com/aida-public/AB6AXuDaoT2Gb94Eyfm8Nfeq5ADr6HKhvjnQhw3ypYIEZTg-OJO_ngNiX0forKb_VKT-Qh713M-1j9durh7SFAAEjHPxwSXehHqMIhjZPIGWZKWUy07uPkMyr9C5S3iSW0XyxHNC_picL3ar9g6NnAxleMVmVltSI4PLHmtNlcH7kcLvOylmRkOmbXaicNVGdx4QWibdtLwm4I83JFj16u0zzx7avRW4jEKgzq0iJ8g1hGY",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://lh3.googleusercontent.com/aida-public/AB6AXuDaoT2Gb94Eyfm8Nfeq5ADr6HKhvjnQhw3ypYIEZTg-OJO_ngNiX0forKb_VKT-Qh713M-1j9durh7SFAAEjHPxwSXehHqMIhjZPIGWZKWUy07uPkMyr9C5S3iSW0XyxHNC_picL3ar9g6NnAxleMVmVltSI4PLHmtNlcH7kcLvOylmRkOmbXaicNVGdx4QWibdtLwm4I83JFj16u0zzx7avRW4jEKgzq0iJ8g1hGY",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

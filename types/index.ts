@@ -1,0 +1,143 @@
+export type UserRole = 
+  | 'CHEF_CHANTIER' // Chef de chantier / Conducteur de travaux
+  | 'SOUS_TRAITANT' // Exécutant / Sous-traitant de lot
+  | 'MOE'           // Maîtrise d'œuvre / Architecte / Ingénieur
+  | 'CTC_BET'       // Contrôle technique CTC / Bureau d'études BET / HSE
+  | 'ADMIN';        // Direction de travaux / Admin Entreprise
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  role: UserRole;
+  roleLabel: string;
+  company: string;
+  phone: string;
+  email: string;
+  wilaya: string;
+  avatar?: string;
+  assignedLotId?: string;
+}
+
+export type ObservationSeverity = 
+  | 'ARRET_CTC'    // Arrêt immédiat CTC (Sécurité / Stabilité)
+  | 'URGENT_HSE'   // Urgence vitale sécurité chantier
+  | 'SOUS_24H'     // Avant coulage ou étape critique sous 24h
+  | 'SOUS_48H'     // Reprise normale sous 48h
+  | 'STANDARD';    // Réserve de finition / Levée standard
+
+export type ObservationStatus = 
+  | 'OUVERTE'      // Créée, en attente de prise en charge
+  | 'EN_COURS'     // Acceptée par le sous-traitant
+  | 'A_VALIDER'    // Travaux réalisés + photo levée soumise
+  | 'VALIDEE'      // Validée par MOE / CTC (fermée)
+  | 'REFUSEE'      // Refusée / Contestée par le sous-traitant
+  | 'ORDRE_SERVICE'; // Escaladée en Ordre de Service (OS) par MOE
+
+export interface PhotoRecord {
+  id: string;
+  url: string;
+  caption?: string;
+  timestamp: string;
+  authorName: string;
+  isResolution?: boolean; // Vrai si photo de levée de réserve
+  pinCoordinates?: { x: number; y: number; label: string };
+}
+
+export interface ActionHistory {
+  id: string;
+  observationId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  authorCompany: string;
+  type: 
+    | 'CREATION'
+    | 'ACCEPTATION'
+    | 'SOUMISSION_LEVEE'
+    | 'VALIDATION_MOE'
+    | 'REFUS_CONTESTATION'
+    | 'ORDRE_SERVICE'
+    | 'COMMENTAIRE'
+    | 'DEROGATION';
+  timestamp: string;
+  comment?: string;
+  photoUrl?: string;
+  deadline?: string;
+}
+
+export interface Observation {
+  id: string;
+  code: string; // Ex: OBS-2025-042
+  chantierId: string;
+  lotId: string;
+  lotName: string;
+  lotCode: string;
+  title: string;
+  description: string;
+  location: {
+    bloc: string;     // Ex: "Bâtiment B", "Bloc 3"
+    etage: string;    // Ex: "R+2", "Sous-sol", "Terrasse"
+    zone: string;     // Ex: "Trémie C4", "Façade Sud", "Local TGBT"
+    repere?: string;  // Ex: "Axe D-4 / Poutre P14"
+  };
+  severity: ObservationSeverity;
+  status: ObservationStatus;
+  createdById: string;
+  createdByName: string;
+  createdByRole: UserRole;
+  createdByCompany: string;
+  assignedLotCompany: string;
+  assignedContactName: string;
+  assignedPhone: string;
+  deadlineDate: string;
+  createdAt: string;
+  updatedAt: string;
+  photos: PhotoRecord[];
+  voiceNote?: {
+    duration: string;
+    transcript: string;
+  };
+  actions: ActionHistory[];
+  isOfflineSyncPending?: boolean;
+}
+
+export interface Lot {
+  id: string;
+  code: string; // "01", "02", "03"...
+  name: string; // "Gros Œuvre & Béton", "Électricité CFO/CFA"
+  companyName: string;
+  managerName: string;
+  managerPhone: string;
+  color: string;
+  totalObservations?: number;
+  openObservations?: number;
+}
+
+export interface Chantier {
+  id: string;
+  code: string; // Ex: "CH-ALG-01"
+  name: string;
+  programmeType: 'AADL' | 'LPP' | 'PROMOTION_PRIVEE' | 'EQUIPEMENT_PUBLIC' | 'INDUSTRIEL';
+  wilaya: string;
+  wilayaNumber: string; // Ex: "16", "31", "25"
+  commune: string;
+  clientName: string; // Maître d'ouvrage (ex: "AADL", "ENPI Alger", "SARL Immo-Djazair")
+  moeName: string;    // Maître d'œuvre (ex: "Cabinet ARCHI-DZ")
+  ctcBureau: string;  // CTC (ex: "CTC Centre Agence Bab Ezzouar")
+  betBureau: string;  // BET (ex: "BET Safir Ingénierie")
+  hseManager: string; // Responsable Sécurité HSE
+  progressPercent: number; // 0 - 100
+  status: 'ACTIF' | 'EN_PREPARATION' | 'LIVRE';
+  activeObservationsCount: number;
+  urgentHseCount: number;
+  lots: Lot[];
+  createdAt: string;
+}
+
+export interface OfflineQueueItem {
+  id: string;
+  type: 'CREATE_OBSERVATION' | 'UPDATE_STATUS' | 'ADD_ACTION' | 'CREATE_CHANTIER';
+  payload: any;
+  timestamp: string;
+  status: 'PENDING' | 'SYNCED' | 'FAILED';
+}
