@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useApp } from '../../context/AppContext';
 import {
@@ -52,8 +52,99 @@ import {
   Check,
   X,
   FileSpreadsheet,
+  Mail,
+  Send,
+  Phone,
+  Layers,
+  HelpCircle,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+
+// Structure d'un Lot Technique
+interface LotTechniqueReferentiel {
+  code: string;
+  nom: string;
+  norme: string;
+}
+
+// Structure d'un Forfait / Plan d'Abonnement
+interface SubscriptionPlanConfig {
+  id: string;
+  tier: SubscriptionPlanTier;
+  name: string;
+  badge: string;
+  priceDZD: number;
+  period: string;
+  maxChantiers: number;
+  maxUsers: number;
+  popular?: boolean;
+  features: string[];
+}
+
+const INITIAL_LOTS: LotTechniqueReferentiel[] = [
+  { code: '01', nom: 'Terrassement & Fondations Spéciales', norme: 'DTR BC 2.33 / Sondages BET' },
+  { code: '02', nom: 'Gros Œuvre & Béton Armé Structure', norme: 'CBA 93 & RPA 99 v2003 (CTC)' },
+  { code: '03', nom: 'Maçonnerie, Cloisonnement & Brique', norme: 'DTR C 2.44 / Briques 8 & 12 trous' },
+  { code: '04', nom: 'Étanchéité Terrasses & Bâche à Eau', norme: 'DTR E 4.1 / Bitume armé SBS' },
+  { code: '05', nom: 'Plomberie Sanitaire & Évacuations', norme: 'DTR E 6.1 / Tuyauterie PPR & PVC' },
+  { code: '06', nom: 'Électricité Courants Forts (CFO)', norme: 'NF C 15-100 & Sonelgaz DZ' },
+  { code: '07', nom: 'Courants Faibles (CFA) & Interphonie', norme: 'Câblage Grade 3 & Caméras IP' },
+  { code: '08', nom: 'Chauffage Central & Climatisation', norme: 'Chaudières murales & gainables' },
+  { code: '09', nom: 'Menuiserie Aluminium & Double Vitrage', norme: 'Profilés à rupture thermique' },
+  { code: '10', nom: 'Revêtements Sols (Porcelanato/Marbre)', norme: 'Pose collée avec jointoiement' },
+  { code: '11', nom: 'Peinture, Enduits & Faux Plafonds', norme: 'Plâtre projeté & BA13 hydrofuge' },
+  { code: '12', nom: 'Ascenseurs & Monte-Charges', norme: 'Certificat de Conformité CTC' },
+  { code: '13', nom: 'Voirie & Réseaux Divers (VRD)', norme: 'Assainissement, ADE & Sonelgaz' },
+  { code: '14', nom: 'Sécurité Incendie & Désenfumage', norme: 'Protection Civile Algérienne' },
+  { code: '15', nom: 'Aménagements Extérieurs & Espaces Verts', norme: 'Clôtures et trottoirs béton' },
+];
+
+const INITIAL_PLANS: SubscriptionPlanConfig[] = [
+  {
+    id: 'plan-starter',
+    tier: 'CHANTIER_STARTER',
+    name: 'Pack Starter Chantier',
+    badge: 'Artisans & PME',
+    priceDZD: 45000,
+    period: '/ mois',
+    maxChantiers: 2,
+    maxUsers: 10,
+    features: ['Jusqu’à 2 Chantiers actifs', '10 Utilisateurs & Sous-traitants', 'Réserves terrain & Exports PDF'],
+  },
+  {
+    id: 'plan-pro',
+    tier: 'PRO_ENTREPRISE',
+    name: 'Pack Pro Entreprise TCE',
+    badge: 'Le + Choisi en Algérie',
+    priceDZD: 120000,
+    period: '/ mois',
+    maxChantiers: 5,
+    maxUsers: 25,
+    popular: true,
+    features: [
+      'Jusqu’à 5 Chantiers en simultané',
+      '25 Utilisateurs (Conducteurs, BET, CTC)',
+      'Module Promotion Immobilière (VEFA) inclus',
+      'Exports PVs contradictoires personnalisés',
+    ],
+  },
+  {
+    id: 'plan-corporate',
+    tier: 'CORPORATE_NATIONAL',
+    name: 'Corporate National Illimité',
+    badge: 'Grands Comptes / Promoteurs',
+    priceDZD: 250000,
+    period: '/ mois',
+    maxChantiers: 999,
+    maxUsers: 999,
+    features: [
+      'Chantiers illimités sur 58 Wilayas',
+      'Utilisateurs illimités',
+      'Multi-agences nationales & Direction Générale',
+      'Sauvegarde Cloud dédiée en Algérie & SLA 99.9%',
+    ],
+  },
+];
 
 export default function SuperAdminPage() {
   const { currentUser, switchUser, chantiers } = useApp();
@@ -63,11 +154,38 @@ export default function SuperAdminPage() {
     'VUE_ENSEMBLE' | 'ORGANISATIONS' | 'UTILISATEURS' | 'FACTURATION' | 'REFERENTIELS' | 'AUDIT'
   >('VUE_ENSEMBLE');
 
-  // États des données (avec persistance locale ou mocks)
+  // Données principales
   const [organizations, setOrganizations] = useState<TenantOrganization[]>(MOCK_ORGANIZATIONS);
   const [usersList, setUsersList] = useState<UserProfile[]>(MOCK_USERS);
   const [invoices, setInvoices] = useState<PlatformInvoiceItem[]>(MOCK_PLATFORM_INVOICES);
   const [auditLogs, setAuditLogs] = useState<PlatformAuditLog[]>(MOCK_AUDIT_LOGS);
+  const [lotsList, setLotsList] = useState<LotTechniqueReferentiel[]>(INITIAL_LOTS);
+  const [plansList, setPlansList] = useState<SubscriptionPlanConfig[]>(INITIAL_PLANS);
+
+  // Charger lots et plans personnalisés au démarrage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedLots = localStorage.getItem('observa_lots_techniques');
+      if (savedLots) {
+        try {
+          const parsed = JSON.parse(savedLots);
+          if (Array.isArray(parsed) && parsed.length > 0) setLotsList(parsed);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      const savedPlans = localStorage.getItem('observa_subscription_plans');
+      if (savedPlans) {
+        try {
+          const parsed = JSON.parse(savedPlans);
+          if (Array.isArray(parsed) && parsed.length > 0) setPlansList(parsed);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+  }, []);
 
   // Filtres
   const [searchOrg, setSearchOrg] = useState('');
@@ -88,6 +206,7 @@ export default function SuperAdminPage() {
   const [orgFormEmail, setOrgFormEmail] = useState('');
   const [orgFormTel, setOrgFormTel] = useState('');
   const [orgFormPlan, setOrgFormPlan] = useState<SubscriptionPlanTier>('PRO_ENTREPRISE');
+  const [orgFormStatut, setOrgFormStatut] = useState<'ACTIF' | 'EN_ESSAI' | 'SUSPENDU' | 'EN_ATTENTE_PAIEMENT'>('ACTIF');
   const [orgFormChantiers, setOrgFormChantiers] = useState(5);
   const [orgFormUsers, setOrgFormUsers] = useState(25);
   const [orgFormModulePromo, setOrgFormModulePromo] = useState(true);
@@ -100,6 +219,24 @@ export default function SuperAdminPage() {
   const [userFormCompany, setUserFormCompany] = useState('');
   const [userFormWilaya, setUserFormWilaya] = useState('Alger (16)');
   const [userFormRole, setUserFormRole] = useState<UserRole>('CHEF_CHANTIER');
+
+  // Modale Lot Technique
+  const [showLotModal, setShowLotModal] = useState(false);
+  const [editingLotCode, setEditingLotCode] = useState<string | null>(null);
+  const [lotFormCode, setLotFormCode] = useState('');
+  const [lotFormNom, setLotFormNom] = useState('');
+  const [lotFormNorme, setLotFormNorme] = useState('');
+
+  // Modale Formule / Abonnement
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [planFormName, setPlanFormName] = useState('');
+  const [planFormBadge, setPlanFormBadge] = useState('');
+  const [planFormPrice, setPlanFormPrice] = useState(60000);
+  const [planFormChantiers, setPlanFormChantiers] = useState(3);
+  const [planFormUsers, setPlanFormUsers] = useState(15);
+  const [planFormFeaturesText, setPlanFormFeaturesText] = useState('');
+  const [planFormPopular, setPlanFormPopular] = useState(false);
 
   // Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -116,6 +253,22 @@ export default function SuperAdminPage() {
   const totalRevenueDZD = invoices
     .filter((inv) => inv.statut === 'PAYEE')
     .reduce((acc, inv) => acc + inv.montantTTC, 0);
+
+  // Décompte Utilisateurs par Rôle
+  const userCountsByRole = useMemo(() => {
+    const counts: Record<string, number> = {
+      SUPER_ADMIN: 0,
+      CHEF_CHANTIER: 0,
+      ADMIN: 0,
+      MOE: 0,
+      CTC_BET: 0,
+      SOUS_TRAITANT: 0,
+    };
+    usersList.forEach((u) => {
+      if (counts[u.role] !== undefined) counts[u.role]++;
+    });
+    return counts;
+  }, [usersList]);
 
   // Filtrage Organisations
   const filteredOrgs = useMemo(() => {
@@ -157,6 +310,23 @@ export default function SuperAdminPage() {
     );
   };
 
+  // Validation directe d'une entreprise (depuis En Essai ou En attente vers Actif)
+  const handleValidateOrg = (orgId: string) => {
+    setOrganizations((prev) =>
+      prev.map((org) => {
+        if (org.id === orgId) {
+          showToast(`✓ Organisation ${org.nom} validée et activée avec succès !`);
+          return {
+            ...org,
+            statut: 'ACTIF' as const,
+            dateExpiration: '2027-12-31',
+          };
+        }
+        return org;
+      })
+    );
+  };
+
   const handleOpenEditOrg = (org: TenantOrganization) => {
     setEditingOrgId(org.id);
     setOrgFormNom(org.nom);
@@ -168,6 +338,7 @@ export default function SuperAdminPage() {
     setOrgFormEmail(org.contactEmail);
     setOrgFormTel(org.contactTel);
     setOrgFormPlan(org.planAbonnement);
+    setOrgFormStatut(org.statut);
     setOrgFormChantiers(org.chantiersAlloues);
     setOrgFormUsers(org.utilisateursAlloues);
     setOrgFormModulePromo(org.modulePromotionActif);
@@ -193,6 +364,7 @@ export default function SuperAdminPage() {
               contactEmail: orgFormEmail.trim(),
               contactTel: orgFormTel.trim(),
               planAbonnement: orgFormPlan,
+              statut: orgFormStatut,
               chantiersAlloues: orgFormChantiers,
               utilisateursAlloues: orgFormUsers,
               modulePromotionActif: orgFormModulePromo,
@@ -201,7 +373,7 @@ export default function SuperAdminPage() {
           return org;
         })
       );
-      showToast('Entreprise cliente mise à jour avec succès');
+      showToast('Entreprise mise à jour avec succès');
     } else {
       const newOrg: TenantOrganization = {
         id: `org-${Date.now()}`,
@@ -214,7 +386,7 @@ export default function SuperAdminPage() {
         contactEmail: orgFormEmail.trim(),
         contactTel: orgFormTel.trim(),
         planAbonnement: orgFormPlan,
-        statut: 'ACTIF',
+        statut: orgFormStatut,
         chantiersAlloues: orgFormChantiers,
         chantiersUtilises: 0,
         utilisateursAlloues: orgFormUsers,
@@ -284,6 +456,123 @@ export default function SuperAdminPage() {
         return inv;
       })
     );
+  };
+
+  // Relancer facture par Email
+  const handleSendPaymentReminder = (inv: PlatformInvoiceItem) => {
+    showToast(`📧 Email de relance et RIB bancaire (BEA) transmis à ${inv.organisationNom} pour ${inv.numero}`);
+  };
+
+  // Sauvegarder Lot Technique
+  const handleSaveLot = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lotFormCode.trim() || !lotFormNom.trim()) return;
+
+    let updated: LotTechniqueReferentiel[];
+    if (editingLotCode) {
+      updated = lotsList.map((lot) =>
+        lot.code === editingLotCode
+          ? { ...lot, code: lotFormCode.trim(), nom: lotFormNom.trim(), norme: lotFormNorme.trim() }
+          : lot
+      );
+      showToast('Lot technique modifié avec succès');
+    } else {
+      updated = [
+        ...lotsList,
+        {
+          code: lotFormCode.trim(),
+          nom: lotFormNom.trim(),
+          norme: lotFormNorme.trim() || 'Conforme DTR / CTC Algérie',
+        },
+      ];
+      showToast('Nouveau lot technique ajouté au référentiel');
+    }
+
+    setLotsList(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('observa_lots_techniques', JSON.stringify(updated));
+    }
+
+    setShowLotModal(false);
+    setEditingLotCode(null);
+    setLotFormCode('');
+    setLotFormNom('');
+    setLotFormNorme('');
+  };
+
+  const handleDeleteLot = (code: string) => {
+    if (confirm(`Voulez-vous supprimer le lot ${code} du référentiel ?`)) {
+      const updated = lotsList.filter((l) => l.code !== code);
+      setLotsList(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('observa_lots_techniques', JSON.stringify(updated));
+      }
+      showToast('Lot technique supprimé');
+    }
+  };
+
+  // Sauvegarder Plan / Forfait d'abonnement
+  const handleSavePlan = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planFormName.trim()) return;
+
+    const feats = planFormFeaturesText
+      .split('\n')
+      .map((f) => f.trim())
+      .filter((f) => f.length > 0);
+
+    let updated: SubscriptionPlanConfig[];
+    if (editingPlanId) {
+      updated = plansList.map((p) =>
+        p.id === editingPlanId
+          ? {
+              ...p,
+              name: planFormName.trim(),
+              badge: planFormBadge.trim() || 'Sur mesure',
+              priceDZD: planFormPrice,
+              maxChantiers: planFormChantiers,
+              maxUsers: planFormUsers,
+              popular: planFormPopular,
+              features: feats.length > 0 ? feats : p.features,
+            }
+          : p
+      );
+      showToast('Formule d’abonnement mise à jour');
+    } else {
+      const newPlan: SubscriptionPlanConfig = {
+        id: `plan-${Date.now()}`,
+        tier: 'PRO_ENTREPRISE',
+        name: planFormName.trim(),
+        badge: planFormBadge.trim() || 'Nouveau',
+        priceDZD: planFormPrice,
+        period: '/ mois',
+        maxChantiers: planFormChantiers,
+        maxUsers: planFormUsers,
+        popular: planFormPopular,
+        features: feats.length > 0 ? feats : ['Chantiers inclus', 'Accès mobile hors-ligne'],
+      };
+      updated = [...plansList, newPlan];
+      showToast('Nouvelle formule d’abonnement ajoutée');
+    }
+
+    setPlansList(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('observa_subscription_plans', JSON.stringify(updated));
+    }
+
+    setShowPlanModal(false);
+    setEditingPlanId(null);
+  };
+
+  const handleDeletePlan = (id: string) => {
+    if (confirm('Voulez-vous supprimer cette formule d’abonnement ?')) {
+      const updated = plansList.filter((p) => p.id !== id);
+      setPlansList(updated);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('observa_subscription_plans', JSON.stringify(updated));
+      }
+      showToast('Formule supprimée');
+    }
   };
 
   // Exporter la liste des organisations en Excel
@@ -368,6 +657,7 @@ export default function SuperAdminPage() {
                 setOrgFormDirecteur('');
                 setOrgFormEmail('');
                 setOrgFormTel('');
+                setOrgFormStatut('ACTIF');
                 setShowOrgModal(true);
               }}
               className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 active:scale-95 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-purple-600/30 transition-all"
@@ -422,7 +712,7 @@ export default function SuperAdminPage() {
             <Users className="w-4 h-4 text-blue-500" />
           </div>
           <div className="text-2xl font-display font-black text-slate-900 dark:text-white">
-            {usersList.length * 18}
+            {usersList.length}
           </div>
           <div className="text-[11px] font-bold text-blue-600">
             Chefs, BET, Architectes, CTC
@@ -517,7 +807,7 @@ export default function SuperAdminPage() {
           }`}
         >
           <FileText className="w-4 h-4" />
-          <span>Lots & Normes CTC</span>
+          <span>Lots ({lotsList.length})</span>
         </button>
 
         <button
@@ -535,11 +825,10 @@ export default function SuperAdminPage() {
 
       {/* CONTENU ONGLETS */}
 
-      {/* ONGLET 1 : VUE D'ENSEMBLE & TABLEAU DE BORD EXÉCUTIF */}
+      {/* ONGLET 1 : VUE D'ENSEMBLE */}
       {activeTab === 'VUE_ENSEMBLE' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Top Organisations & Statuts */}
             <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -601,7 +890,6 @@ export default function SuperAdminPage() {
               </div>
             </div>
 
-            {/* Répartition Régionale & Wilayas d'Algérie */}
             <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <h3 className="font-display font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <Database className="w-5 h-5 text-purple-500" />
@@ -630,107 +918,52 @@ export default function SuperAdminPage() {
                   </div>
                 ))}
               </div>
-
-              <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-2xl border border-purple-200 dark:border-purple-800 text-[11px] text-purple-900 dark:text-purple-300 leading-relaxed font-medium">
-                💡 <strong>Conformité Nationale :</strong> Tous les modèles de rapports intègrent les exigences des 4 zones sismiques RPA 99 / Version 2003 du CTC.
-              </div>
-            </div>
-          </div>
-
-          {/* Activités Récentes du Journal d'Audit */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-display font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-500" />
-                  <span>Journal de Sécurité & Actions Récentes</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Traçabilité en temps réel des actions sensibles (Arrêts CTC, validations de PV, remises des clés)
-                </p>
-              </div>
-              <button
-                onClick={() => setActiveTab('AUDIT')}
-                className="text-xs font-black text-purple-600 hover:underline flex items-center gap-1"
-              >
-                <span>Consulter tout le journal</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {auditLogs.slice(0, 4).map((log) => (
-                <div key={log.id} className="py-3 flex items-start justify-between gap-4">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-slate-900 dark:text-white">
-                        {log.action}
-                      </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold">
-                        {log.categorie}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400">
-                      {log.details}
-                    </p>
-                    <div className="text-[10px] text-slate-400">
-                      Par : <strong className="text-slate-700 dark:text-slate-300">{log.auteurNom}</strong> ({log.auteurRole}) • IP : {log.ipAddress}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                      {log.date}
-                    </span>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </div>
       )}
 
-      {/* ONGLET 2 : GESTION DES ORGANISATIONS & ENTREPRISES */}
+      {/* ONGLET 2 : GESTION DES ORGANISATIONS (ADAPTÉE SMARTPHONE & DESKTOP) */}
       {activeTab === 'ORGANISATIONS' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display font-black text-lg text-slate-900 dark:text-white">
                 Annuaire des Entreprises & Comptes Multi-Tenants
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Gérez les abonnements, quotas de chantiers autorisés, stockage et modules VEFA
+                Gérez les abonnements, validation des comptes, quotas de chantiers autorisés et modules VEFA
               </p>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => {
-                  setEditingOrgId(null);
-                  setOrgFormNom('');
-                  setOrgFormNif('');
-                  setOrgFormRc('');
-                  setOrgFormDirecteur('');
-                  setOrgFormEmail('');
-                  setOrgFormTel('');
-                  setShowOrgModal(true);
-                }}
-                className="h-9 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Ajouter Entreprise</span>
-              </button>
-            </div>
+            <button
+              onClick={() => {
+                setEditingOrgId(null);
+                setOrgFormNom('');
+                setOrgFormNif('');
+                setOrgFormRc('');
+                setOrgFormDirecteur('');
+                setOrgFormEmail('');
+                setOrgFormTel('');
+                setOrgFormStatut('ACTIF');
+                setShowOrgModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Ajouter Entreprise</span>
+            </button>
           </div>
 
           {/* Barre de Recherche et Filtres */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="relative md:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="relative sm:col-span-2">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchOrg}
                 onChange={(e) => setSearchOrg(e.target.value)}
-                placeholder="Rechercher par raison sociale, directeur, email, Wilaya..."
+                placeholder="Rechercher entreprise, directeur, email, Wilaya..."
                 className="w-full h-10 pl-10 pr-4 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold"
               />
             </div>
@@ -751,8 +984,105 @@ export default function SuperAdminPage() {
             </div>
           </div>
 
-          {/* Tableau des Entreprises */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          {/* VUE MOBILE SPÉCIALE (CARTES LISIBLES SANS DÉFILEMENT COMPLIQUÉ) */}
+          <div className="block md:hidden space-y-3.5">
+            {filteredOrgs.map((org) => (
+              <div
+                key={org.id}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 space-y-3 shadow-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900 dark:text-white leading-snug">
+                      {org.nom}
+                    </h3>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold text-[10px]">
+                        {org.type.replace('_', ' ')}
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-semibold">
+                        • {org.wilayaSiege}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase shrink-0 ${
+                      org.statut === 'ACTIF'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : org.statut === 'EN_ESSAI'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                        : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                    }`}
+                  >
+                    {org.statut.replace('_', ' ')}
+                  </span>
+                </div>
+
+                <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1 bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-100 dark:border-slate-750">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-bold">Dirigeant :</span>
+                    <span className="font-extrabold text-slate-800 dark:text-slate-200">{org.directeurNom}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-bold">Chantiers :</span>
+                    <span className="font-black text-slate-900 dark:text-white">
+                      {org.chantiersUtilises} / {org.chantiersAlloues} chantiers
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-bold">Utilisateurs :</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">
+                      {org.utilisateursActifs} / {org.utilisateursAlloues}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-mono text-[11px] pt-1 border-t border-slate-100 dark:border-slate-700">
+                    <span className="text-slate-400">NIF: {org.nif}</span>
+                    <span className="text-slate-400">RC: {org.rc}</span>
+                  </div>
+                </div>
+
+                {/* Actions Mobiles */}
+                <div className="flex items-center gap-2 pt-1">
+                  {org.statut !== 'ACTIF' && (
+                    <button
+                      type="button"
+                      onClick={() => handleValidateOrg(org.id)}
+                      className="flex-1 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Valider & Activer</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditOrg(org)}
+                    className="flex-1 h-9 px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 font-black text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Modifier</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleOrgStatut(org.id)}
+                    className={`h-9 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-1 ${
+                      org.statut === 'ACTIF'
+                        ? 'bg-red-50 text-red-700 dark:bg-red-950/60'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60'
+                    }`}
+                    title={org.statut === 'ACTIF' ? 'Suspendre' : 'Réactiver'}
+                  >
+                    {org.statut === 'ACTIF' ? <XCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* VUE TABLE DESKTOP (POUR ÉCRANS LARGES) */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
@@ -798,20 +1128,12 @@ export default function SuperAdminPage() {
                       <div className="text-[10px] text-slate-400">
                         {org.utilisateursActifs} / {org.utilisateursAlloues} utilisateurs
                       </div>
-                      {org.modulePromotionActif && (
-                        <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-orange-100 dark:bg-orange-950 text-primary text-[9px] font-black">
-                          Module VEFA Actif
-                        </span>
-                      )}
                     </td>
 
                     <td className="p-3.5">
                       <span className="font-black text-xs text-purple-700 dark:text-purple-300">
                         {org.planAbonnement.replace('_', ' ')}
                       </span>
-                      <div className="text-[10px] text-slate-400">
-                        Expire : {org.dateExpiration}
-                      </div>
                     </td>
 
                     <td className="p-3.5">
@@ -819,7 +1141,7 @@ export default function SuperAdminPage() {
                         className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide ${
                           org.statut === 'ACTIF'
                             ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                         }`}
                       >
                         {org.statut}
@@ -828,11 +1150,23 @@ export default function SuperAdminPage() {
 
                     <td className="p-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {org.statut !== 'ACTIF' && (
+                          <button
+                            type="button"
+                            onClick={() => handleValidateOrg(org.id)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 shadow-xs"
+                            title="Valider et activer l'entreprise"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Valider</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => handleOpenEditOrg(org)}
                           className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300"
-                          title="Modifier les quotas et coordonnées"
+                          title="Modifier les informations et quotas"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -845,7 +1179,7 @@ export default function SuperAdminPage() {
                               ? 'bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-950/60'
                               : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60'
                           }`}
-                          title={org.statut === 'ACTIF' ? 'Suspendre l’accès' : 'Réactiver l’accès'}
+                          title={org.statut === 'ACTIF' ? 'Suspendre' : 'Réactiver'}
                         >
                           {org.statut === 'ACTIF' ? <XCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                         </button>
@@ -859,31 +1193,125 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* ONGLET 3 : UTILISATEURS & DROITS D'ACCÈS */}
+      {/* ONGLET 3 : UTILISATEURS & VISION GLOBALE */}
       {activeTab === 'UTILISATEURS' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="font-display font-black text-lg text-slate-900 dark:text-white">
-                Comptes Utilisateurs & Droits Système
+              <h2 className="font-display font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                <Users className="w-5 h-5 text-purple-600" />
+                <span>Vision Globale des Utilisateurs & Accès Système</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Gérez les accès, rôles métier et testez l'expérience utilisateur via l'impersonation directe
+                Vue panoramique de l'ensemble des acteurs BTP inscrits sur la plateforme avec filtres instantanés
               </p>
             </div>
 
             <button
               onClick={() => setShowUserModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-sm"
+              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
             >
               <Plus className="w-4 h-4" />
               <span>Créer Utilisateur</span>
             </button>
           </div>
 
+          {/* PILULES DE DÉCOMPTE PAR RÔLE (VISION GLOBALE) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('TOUS')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'TOUS'
+                  ? 'border-purple-600 bg-purple-50/70 dark:bg-purple-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-slate-400">Tous Acteurs</div>
+              <div className="text-base font-display font-black text-slate-900 dark:text-white">
+                {usersList.length}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('SUPER_ADMIN')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'SUPER_ADMIN'
+                  ? 'border-purple-600 bg-purple-50/70 dark:bg-purple-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-purple-600">Super Admin</div>
+              <div className="text-base font-display font-black text-purple-700 dark:text-purple-300">
+                {userCountsByRole.SUPER_ADMIN || 1}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('CHEF_CHANTIER')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'CHEF_CHANTIER'
+                  ? 'border-primary bg-orange-50/70 dark:bg-orange-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-primary">Chefs Chantier</div>
+              <div className="text-base font-display font-black text-primary">
+                {userCountsByRole.CHEF_CHANTIER || 1}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('MOE')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'MOE'
+                  ? 'border-purple-600 bg-purple-50/70 dark:bg-purple-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-purple-500">Architectes / BET</div>
+              <div className="text-base font-display font-black text-purple-700 dark:text-purple-300">
+                {userCountsByRole.MOE || 1}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('CTC_BET')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'CTC_BET'
+                  ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-emerald-600">Contrôle CTC</div>
+              <div className="text-base font-display font-black text-emerald-700 dark:text-emerald-300">
+                {userCountsByRole.CTC_BET || 1}
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterUserRole('SOUS_TRAITANT')}
+              className={`p-3 rounded-xl border text-left transition-all ${
+                filterUserRole === 'SOUS_TRAITANT'
+                  ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 shadow-xs'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850'
+              }`}
+            >
+              <div className="text-[10px] uppercase font-bold text-blue-500">Sous-traitants</div>
+              <div className="text-base font-display font-black text-blue-700 dark:text-blue-300">
+                {userCountsByRole.SOUS_TRAITANT || 1}
+              </div>
+            </button>
+          </div>
+
           {/* Recherche & Filtre rôle */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="relative md:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="relative sm:col-span-2">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -911,16 +1339,20 @@ export default function SuperAdminPage() {
             </div>
           </div>
 
-          {/* Liste des utilisateurs */}
+          {/* Liste des utilisateurs sous forme de cartes responsives */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredUsers.map((user) => {
               const isCurrent = currentUser.id === user.id;
+              const isSuper = user.role === 'SUPER_ADMIN';
+
               return (
                 <div
                   key={user.id}
                   className={`p-4 rounded-2xl border transition-all flex flex-col justify-between ${
                     isCurrent
                       ? 'border-purple-500 bg-purple-50/50 dark:bg-purple-950/20 shadow-sm'
+                      : isSuper
+                      ? 'border-purple-300 dark:border-purple-800 bg-purple-50/20'
                       : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:border-slate-300'
                   }`}
                 >
@@ -931,8 +1363,9 @@ export default function SuperAdminPage() {
                       className="w-11 h-11 rounded-full object-cover ring-2 ring-purple-400/40 shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
-                        {user.name}
+                      <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                        <span>{user.name}</span>
+                        {isSuper && <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
                       </div>
                       <div className="text-[11px] font-bold text-purple-600 dark:text-purple-400 truncate">
                         {user.roleLabel}
@@ -969,77 +1402,209 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* ONGLET 4 : FACTURATION & LICENCES DZD */}
+      {/* ONGLET 4 : FACTURATION & GESTION DES ABONNEMENTS */}
       {activeTab === 'FACTURATION' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-emerald-500" />
-                <span>Facturation Algérie & Licences Logicielles BTP</span>
+                <span>Facturation Algérie & Formules d'Abonnement BTP</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Conformité fiscale algérienne (TVA 19%, NIF, NIS, RC, Article d'imposition) & Règlement par virement bancaire ou chèque
+                Gestion des packs tarifaires, relances de paiement et conformité fiscale (TVA 19%, NIF, NIS, RC)
               </p>
             </div>
+
+            <button
+              onClick={() => {
+                setEditingPlanId(null);
+                setPlanFormName('');
+                setPlanFormBadge('');
+                setPlanFormPrice(60000);
+                setPlanFormChantiers(3);
+                setPlanFormUsers(15);
+                setPlanFormFeaturesText('Jusqu’à 3 Chantiers\n15 Utilisateurs\nMode hors-ligne');
+                setPlanFormPopular(false);
+                setShowPlanModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Créer un Forfait</span>
+            </button>
           </div>
 
-          {/* Grille des offres et tarifs en Dinars */}
+          {/* Grille des Formules d'Abonnement (Modifiables & Créables) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 space-y-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-black uppercase">
-                Pack Starter Chantier
-              </span>
-              <div className="text-xl font-display font-black text-slate-900 dark:text-white">
-                45 000 <span className="text-xs font-bold text-slate-500">DZD / mois</span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Jusqu'à 2 Chantiers • 10 Utilisateurs • Réserves terrain & Exports PDF
-              </p>
-            </div>
+            {plansList.map((plan) => (
+              <div
+                key={plan.id}
+                className={`p-5 rounded-2xl border space-y-3 relative flex flex-col justify-between ${
+                  plan.popular
+                    ? 'border-2 border-primary bg-orange-50/40 dark:bg-orange-950/20'
+                    : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 text-[10px] font-black uppercase">
+                      {plan.badge}
+                    </span>
 
-            <div className="p-5 rounded-2xl border-2 border-primary bg-orange-50/40 dark:bg-orange-950/20 space-y-2 relative">
-              <span className="absolute top-4 right-4 px-2 py-0.5 rounded-full bg-primary text-white text-[9px] font-black uppercase">
-                Plus Populaire
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary/20 text-primary text-[10px] font-black uppercase">
-                Pack Pro Entreprise TCE
-              </span>
-              <div className="text-xl font-display font-black text-slate-900 dark:text-white">
-                120 000 <span className="text-xs font-bold text-slate-500">DZD / mois</span>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Jusqu'à 5 Chantiers • 25 Utilisateurs • Module Promotion Immobilière inclus
-              </p>
-            </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingPlanId(plan.id);
+                          setPlanFormName(plan.name);
+                          setPlanFormBadge(plan.badge);
+                          setPlanFormPrice(plan.priceDZD);
+                          setPlanFormChantiers(plan.maxChantiers);
+                          setPlanFormUsers(plan.maxUsers);
+                          setPlanFormFeaturesText(plan.features.join('\n'));
+                          setPlanFormPopular(!!plan.popular);
+                          setShowPlanModal(true);
+                        }}
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                        title="Modifier ce forfait"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
 
-            <div className="p-5 rounded-2xl border border-purple-300 dark:border-purple-800 bg-purple-50/40 dark:bg-purple-950/20 space-y-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-200 dark:bg-purple-800 text-purple-900 dark:text-purple-200 text-[10px] font-black uppercase">
-                Corporate National Illimité
-              </span>
-              <div className="text-xl font-display font-black text-purple-700 dark:text-purple-300">
-                250 000+ <span className="text-xs font-bold text-slate-500">DZD / mois</span>
+                      {plansList.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePlan(plan.id)}
+                          className="p-1 rounded-md text-slate-400 hover:text-red-600"
+                          title="Supprimer ce forfait"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <h3 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                    {plan.name}
+                  </h3>
+
+                  <div className="text-xl font-display font-black text-slate-900 dark:text-white my-1">
+                    {plan.priceDZD.toLocaleString('fr-FR')}{' '}
+                    <span className="text-xs font-bold text-slate-500">DZD {plan.period}</span>
+                  </div>
+
+                  <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-2">
+                    Max: {plan.maxChantiers} chantiers • {plan.maxUsers} utilisateurs
+                  </div>
+
+                  <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                    {plan.features.map((feat, idx) => (
+                      <li key={idx} className="flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Chantiers illimités • Multi-agences nationales • SLA 99.9% et support dédié
-              </p>
-            </div>
+            ))}
           </div>
 
-          {/* Tableau des Factures Plateforme */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          {/* VUE FACTURES MOBILE (CARTES LISIBLES) */}
+          <div className="block md:hidden space-y-3.5 pt-2">
+            <h3 className="font-black text-xs text-slate-400 uppercase tracking-wider">
+              Factures Émises & En Attente
+            </h3>
+
+            {invoices.map((inv) => (
+              <div
+                key={inv.id}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-850 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+                      {inv.numero}
+                    </span>
+                    <div className="text-[11px] text-slate-400">{inv.dateEmission}</div>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      inv.statut === 'PAYEE'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    }`}
+                  >
+                    {inv.statut}
+                  </span>
+                </div>
+
+                <div className="text-xs">
+                  <div className="font-extrabold text-slate-800 dark:text-slate-200">{inv.organisationNom}</div>
+                  <div className="text-[11px] text-slate-500">{inv.periode}</div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200/50 dark:border-slate-700/50">
+                  <div>
+                    <div className="text-[10px] text-slate-400">Total TTC (TVA 19%)</div>
+                    <div className="font-mono font-black text-sm text-slate-900 dark:text-white">
+                      {inv.montantTTC.toLocaleString('fr-FR')} DZD
+                    </div>
+                  </div>
+
+                  <div className="text-[10px] font-bold text-slate-500">
+                    Mode : {inv.modeReglement.replace('_', ' ')}
+                  </div>
+                </div>
+
+                {/* Actions Mobiles : Valider ou Relancer */}
+                <div className="pt-1 flex items-center gap-2">
+                  {inv.statut !== 'PAYEE' ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleMarkInvoicePaid(inv.id)}
+                        className="flex-1 h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs flex items-center justify-center gap-1 shadow-sm"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Valider Paiement</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSendPaymentReminder(inv)}
+                        className="h-9 px-3 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-extrabold text-xs flex items-center gap-1"
+                        title="Envoyer un email de relance de paiement avec RIB"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Relancer</span>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="w-full text-center py-1 text-xs font-bold text-emerald-600 flex items-center justify-center gap-1">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Facture Réglée</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* VUE FACTURES DESKTOP (TABLEAU) */}
+          <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <tr>
                   <th className="p-3.5">Numéro Facture</th>
                   <th className="p-3.5">Client & Raison Sociale</th>
                   <th className="p-3.5">Période & Prestation</th>
-                  <th className="p-3.5">Montant HT</th>
-                  <th className="p-3.5">TVA (19%)</th>
                   <th className="p-3.5">Total TTC</th>
                   <th className="p-3.5">Mode Règlement</th>
                   <th className="p-3.5">Statut</th>
-                  <th className="p-3.5 text-right">Action</th>
+                  <th className="p-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -1056,14 +1621,6 @@ export default function SuperAdminPage() {
 
                     <td className="p-3.5 text-slate-600 dark:text-slate-400 max-w-xs truncate">
                       {inv.periode}
-                    </td>
-
-                    <td className="p-3.5 font-mono">
-                      {inv.montantHT.toLocaleString('fr-FR')} DZD
-                    </td>
-
-                    <td className="p-3.5 font-mono text-slate-500">
-                      {inv.tvaMontant.toLocaleString('fr-FR')} DZD
                     </td>
 
                     <td className="p-3.5 font-mono font-black text-slate-900 dark:text-white">
@@ -1088,14 +1645,26 @@ export default function SuperAdminPage() {
 
                     <td className="p-3.5 text-right">
                       {inv.statut !== 'PAYEE' ? (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkInvoicePaid(inv.id)}
-                          className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center gap-1 shrink-0 ml-auto"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Valider Paiement</span>
-                        </button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleMarkInvoicePaid(inv.id)}
+                            className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[11px] flex items-center gap-1 shadow-xs"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Valider</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSendPaymentReminder(inv)}
+                            className="h-8 px-2.5 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 dark:bg-purple-950 dark:text-purple-300 font-bold text-[11px] flex items-center gap-1"
+                            title="Envoyer une relance par email avec RIB"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>Relancer</span>
+                          </button>
+                        </div>
                       ) : (
                         <span className="text-[11px] font-bold text-emerald-600 flex items-center justify-end gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1111,51 +1680,79 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* ONGLET 5 : RÉFÉRENTIELS BTP & CTC NATIONAUX */}
+      {/* ONGLET 5 : RÉFÉRENTIELS BTP & AJOUT DE LOTS TECHNIQUES */}
       {activeTab === 'REFERENTIELS' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div>
-            <h2 className="font-display font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-purple-500" />
-              <span>Référentiel des Lots Techniques & Normes CTC Algérie</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Nomenclature officielle des 18 corps d'état du bâtiment en Algérie et modèle de PVs contradictoires
-            </p>
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText className="w-5 h-5 text-purple-500" />
+                <span>Référentiel des Lots Techniques & Normes CTC Algérie</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Nomenclature officielle des corps d'état du bâtiment. Vous pouvez ajouter, modifier ou adapter vos propres lots.
+              </p>
+            </div>
+
+            <button
+              onClick={() => {
+                setEditingLotCode(null);
+                setLotFormCode(`${lotsList.length + 1 < 10 ? '0' : ''}${lotsList.length + 1}`);
+                setLotFormNom('');
+                setLotFormNorme('');
+                setShowLotModal(true);
+              }}
+              className="h-10 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>+ Ajouter un Lot Technique</span>
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[
-              { code: '01', nom: 'Terrassement & Fondations Spéciales', norme: 'DTR BC 2.33 / Sondages BET' },
-              { code: '02', nom: 'Gros Œuvre & Béton Armé Structure', norme: 'CBA 93 & RPA 99 v2003 (CTC)' },
-              { code: '03', nom: 'Maçonnerie, Cloisonnement & Brique', norme: 'DTR C 2.44 / Briques 8 & 12 trous' },
-              { code: '04', nom: 'Étanchéité Terrasses & Bâche à Eau', norme: 'DTR E 4.1 / Bitume armé SBS' },
-              { code: '05', nom: 'Plomberie Sanitaire & Évacuations', norme: 'DTR E 6.1 / Tuyauterie PPR & PVC' },
-              { code: '06', nom: 'Électricité Courants Forts (CFO)', norme: 'NF C 15-100 & Sonelgaz DZ' },
-              { code: '07', nom: 'Courants Faibles (CFA) & Interphonie', norme: 'Câblage Grade 3 & Caméras IP' },
-              { code: '08', nom: 'Chauffage Central & Climatisation', norme: 'Chaudières murales & gainables' },
-              { code: '09', nom: 'Menuiserie Aluminium & Double Vitrage', norme: 'Profilés à rupture thermique' },
-              { code: '10', nom: 'Revêtements Sols (Porcelanato/Marbre)', norme: 'Pose collée avec jointoiement' },
-              { code: '11', nom: 'Peinture, Enduits & Faux Plafonds', norme: 'Plâtre projeté & BA13 hydrofuge' },
-              { code: '12', nom: 'Ascenseurs & Monte-Charges', norme: 'Certificat de Conformité CTC' },
-              { code: '13', nom: 'Voirie & Réseaux Divers (VRD)', norme: 'Assainissement, ADE & Sonelgaz' },
-              { code: '14', nom: 'Sécurité Incendie & Désenfumage', norme: 'Protection Civile Algérienne' },
-              { code: '15', nom: 'Aménagements Extérieurs & Espaces Verts', norme: 'Clôtures et trottoirs béton' },
-            ].map((lot) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {lotsList.map((lot) => (
               <div
                 key={lot.code}
-                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-750 flex items-start gap-3"
+                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-750 flex items-start justify-between gap-3 group"
               >
-                <span className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-display font-black text-xs flex items-center justify-center shrink-0">
-                  {lot.code}
-                </span>
-                <div className="min-w-0">
-                  <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
-                    {lot.nom}
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-display font-black text-xs flex items-center justify-center shrink-0">
+                    {lot.code}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                      {lot.nom}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                      Réf : {lot.norme}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Réf : {lot.norme}
-                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingLotCode(lot.code);
+                      setLotFormCode(lot.code);
+                      setLotFormNom(lot.nom);
+                      setLotFormNorme(lot.norme);
+                      setShowLotModal(true);
+                    }}
+                    className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500"
+                    title="Modifier ce lot"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLot(lot.code)}
+                    className="p-1.5 rounded-lg hover:bg-red-100 hover:text-red-600 text-slate-400"
+                    title="Supprimer ce lot"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -1163,24 +1760,18 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* ONGLET 6 : AUDIT & SÉCURITÉ TRAÇABILITÉ */}
+      {/* ONGLET 6 : AUDIT & SÉCURITÉ */}
       {activeTab === 'AUDIT' && (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-display font-black text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Lock className="w-5 h-5 text-purple-500" />
                 <span>Journal d'Audit Système & Sécurité Cloud</span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Chaque action sensible (suppression de réserve, création de compte, validation PV) est horodatée et signée cryptographiquement
+                Chaque action sensible (suppression de réserve, création de compte, validation PV) est horodatée
               </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold">
-                Sauvegarde Cloud : 28/11/2026 à 18h30 (OK)
-              </span>
             </div>
           </div>
 
@@ -1192,49 +1783,22 @@ export default function SuperAdminPage() {
                   <th className="p-3.5">Auteur</th>
                   <th className="p-3.5">Catégorie</th>
                   <th className="p-3.5">Action Exécutée</th>
-                  <th className="p-3.5">Détails & Objet</th>
-                  <th className="p-3.5">Origine IP / Réseau</th>
+                  <th className="p-3.5">Détails</th>
+                  <th className="p-3.5">Origine IP</th>
                   <th className="p-3.5">Statut</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                 {auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="p-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
-                      {log.date}
-                    </td>
-
+                    <td className="p-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">{log.date}</td>
+                    <td className="p-3.5 font-bold text-slate-900 dark:text-white">{log.auteurNom}</td>
+                    <td className="p-3.5">{log.categorie}</td>
+                    <td className="p-3.5 font-bold text-slate-800 dark:text-slate-200">{log.action}</td>
+                    <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-sm">{log.details}</td>
+                    <td className="p-3.5 font-mono text-[11px] text-slate-500">{log.ipAddress}</td>
                     <td className="p-3.5">
-                      <div className="font-bold text-slate-900 dark:text-white">{log.auteurNom}</div>
-                      <div className="text-[10px] text-slate-400">{log.auteurEmail} ({log.auteurRole})</div>
-                    </td>
-
-                    <td className="p-3.5">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold">
-                        {log.categorie}
-                      </span>
-                    </td>
-
-                    <td className="p-3.5 font-bold text-slate-800 dark:text-slate-200">
-                      {log.action}
-                    </td>
-
-                    <td className="p-3.5 text-slate-600 dark:text-slate-300 max-w-sm">
-                      {log.details}
-                    </td>
-
-                    <td className="p-3.5 font-mono text-[11px] text-slate-500">
-                      {log.ipAddress}
-                    </td>
-
-                    <td className="p-3.5">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                          log.statut === 'SUCCES'
-                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                        }`}
-                      >
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
                         {log.statut}
                       </span>
                     </td>
@@ -1246,7 +1810,7 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {/* MODALE CRÉATION / MODIFICATION D'UNE ENTREPRISE CLIENTE */}
+      {/* MODALE CRÉATION / MODIFICATION D'UNE ENTREPRISE */}
       {showOrgModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -1278,7 +1842,7 @@ export default function SuperAdminPage() {
                   value={orgFormNom}
                   onChange={(e) => setOrgFormNom(e.target.value)}
                   placeholder="Ex: SARL Promotion El Moustakbal, EURL Atlas BTP..."
-                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-bold"
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -1302,6 +1866,24 @@ export default function SuperAdminPage() {
 
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Statut du Compte *
+                  </label>
+                  <select
+                    value={orgFormStatut}
+                    onChange={(e) => setOrgFormStatut(e.target.value as any)}
+                    className="w-full h-10 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                  >
+                    <option value="ACTIF">Actif (Validé)</option>
+                    <option value="EN_ESSAI">En Essai</option>
+                    <option value="SUSPENDU">Suspendu</option>
+                    <option value="EN_ATTENTE_PAIEMENT">En Attente de Paiement</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     Wilaya Siège Social *
                   </label>
                   <input
@@ -1310,6 +1892,19 @@ export default function SuperAdminPage() {
                     value={orgFormWilaya}
                     onChange={(e) => setOrgFormWilaya(e.target.value)}
                     placeholder="Ex: Alger (16), Oran (31)..."
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Nom Dirigeant
+                  </label>
+                  <input
+                    type="text"
+                    value={orgFormDirecteur}
+                    onChange={(e) => setOrgFormDirecteur(e.target.value)}
+                    placeholder="M. Omar Benali"
                     className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
                   />
                 </div>
@@ -1343,20 +1938,7 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                    Nom Dirigeant
-                  </label>
-                  <input
-                    type="text"
-                    value={orgFormDirecteur}
-                    onChange={(e) => setOrgFormDirecteur(e.target.value)}
-                    placeholder="M. Omar Benali"
-                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
-                  />
-                </div>
-
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     Email Contact *
@@ -1385,7 +1967,6 @@ export default function SuperAdminPage() {
                 </div>
               </div>
 
-              {/* Formule & Quotas */}
               <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-750 space-y-3">
                 <span className="font-black text-slate-800 dark:text-slate-200 uppercase text-[11px] block">
                   Licence & Quotas Techniques
@@ -1454,7 +2035,7 @@ export default function SuperAdminPage() {
                 <button
                   type="button"
                   onClick={() => setShowOrgModal(false)}
-                  className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold hover:bg-slate-200"
+                  className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold"
                 >
                   Annuler
                 </button>
@@ -1583,6 +2164,225 @@ export default function SuperAdminPage() {
                 >
                   <Check className="w-4 h-4" />
                   <span>Créer Utilisateur</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE AJOUT / MODIFICATION D'UN LOT TECHNIQUE */}
+      {showLotModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                  <FileText className="w-5 h-5" />
+                </span>
+                <h3 className="font-display font-black text-base text-slate-900 dark:text-white">
+                  {editingLotCode ? 'Modifier le Lot Technique' : 'Ajouter un Nouveau Lot'}
+                </h3>
+              </div>
+              <button onClick={() => setShowLotModal(false)} className="p-1.5 rounded-xl text-slate-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveLot} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Code / Numéro du Lot *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={lotFormCode}
+                  onChange={(e) => setLotFormCode(e.target.value)}
+                  placeholder="Ex: 16, 17, LOT-SOLAIRE..."
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Nom du Corps d'État / Lot *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={lotFormNom}
+                  onChange={(e) => setLotFormNom(e.target.value)}
+                  placeholder="Ex: Énergie Solaire & Panneaux Photovoltaïques, Charpente Métallique..."
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Référence Normative / Document Technique Réglementaire (DTR)
+                </label>
+                <input
+                  type="text"
+                  value={lotFormNorme}
+                  onChange={(e) => setLotFormNorme(e.target.value)}
+                  placeholder="Ex: DTR C 2.44, Normes Sonelgaz & CTC Algérie..."
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowLotModal(false)}
+                  className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black shadow-md flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Enregistrer le Lot</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODALE AJOUT / MODIFICATION D'UN FORFAIT ABONNEMENT */}
+      {showPlanModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300">
+                  <CreditCard className="w-5 h-5" />
+                </span>
+                <h3 className="font-display font-black text-base text-slate-900 dark:text-white">
+                  {editingPlanId ? "Modifier la Formule d'Abonnement" : "Créer un Nouveau Forfait BTP"}
+                </h3>
+              </div>
+              <button onClick={() => setShowPlanModal(false)} className="p-1.5 rounded-xl text-slate-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePlan} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Nom du Forfait *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={planFormName}
+                  onChange={(e) => setPlanFormName(e.target.value)}
+                  placeholder="Ex: Pack Promotion Immobilière VEFA, Pack Artisans..."
+                  className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Badge descriptif
+                  </label>
+                  <input
+                    type="text"
+                    value={planFormBadge}
+                    onChange={(e) => setPlanFormBadge(e.target.value)}
+                    placeholder="Ex: Promoteurs, Artisans..."
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Prix en Dinars (DZD) / mois *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    step={1000}
+                    value={planFormPrice}
+                    onChange={(e) => setPlanFormPrice(parseInt(e.target.value) || 0)}
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-black font-mono text-purple-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Nombre Max de Chantiers
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={planFormChantiers}
+                    onChange={(e) => setPlanFormChantiers(parseInt(e.target.value) || 1)}
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                    Nombre Max d'Utilisateurs
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={planFormUsers}
+                    onChange={(e) => setPlanFormUsers(parseInt(e.target.value) || 1)}
+                    className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Fonctionnalités incluses (une par ligne)
+                </label>
+                <textarea
+                  rows={4}
+                  value={planFormFeaturesText}
+                  onChange={(e) => setPlanFormFeaturesText(e.target.value)}
+                  placeholder="Jusqu’à X chantiers simultanés&#10;Mode hors-ligne local&#10;Exports réunions PDF"
+                  className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl font-medium"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="checkbox-popular"
+                  checked={planFormPopular}
+                  onChange={(e) => setPlanFormPopular(e.target.checked)}
+                  className="w-4 h-4 rounded text-purple-600"
+                />
+                <label htmlFor="checkbox-popular" className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  Mettre en avant comme "Plus Populaire"
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowPlanModal(false)}
+                  className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black shadow-md flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Enregistrer Forfait</span>
                 </button>
               </div>
             </form>
