@@ -179,3 +179,39 @@ export interface OfflineQueueItem {
   timestamp: string;
   status: 'PENDING' | 'SYNCED' | 'FAILED';
 }
+
+export interface JournalEntry {
+  id: string;
+  chantierId: string;
+  date: string; // YYYY-MM-DD
+  weather: 'ENSOLEILLE' | 'PLUIE' | 'VENTEUX' | 'CHALEUR_EXTREME';
+  temperature: string;
+  workforceCount: number; // Nombre d'ouvriers / compagnons présents
+  activeLotsCount: number;
+  summary: string;
+  safetyIncident: boolean;
+  incidentDetails?: string;
+  ctcVisit: boolean;
+  ctcRemarks?: string;
+  authorName: string;
+  authorRole: string;
+  photos?: string[];
+  createdAt: string;
+}
+
+export interface EntrepriseStats {
+  companyName: string;
+  lotCode: string;
+  lotName: string;
+  managerName: string;
+  managerPhone: string;
+  totalAssigned: number;
+  totalResolved: number;
+  pendingValidation: number;
+  openCount: number;
+  refusedCount: number;
+  urgentHseCount: number;
+  responseRatePercent: number;    // Taux de réponse (%)
+  realizationRatePercent: number; // Taux de réalisation / levée (%)
+  avgResolutionDays: number;
+}

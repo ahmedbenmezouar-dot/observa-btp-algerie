@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   HardHat,
   CheckCircle2,
+  BarChart3,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
@@ -23,6 +24,7 @@ export default function DesktopSidebar() {
   const links = [
     { label: 'Tableau de bord Chantiers', href: '/', icon: Building2 },
     { label: 'Journal des Observations', href: '/observations', icon: ClipboardList },
+    { label: 'Statistiques & Performance', href: '/statistiques', icon: BarChart3 },
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
     { label: 'Profil & Abonnement BTP', href: '/profil', icon: Users },

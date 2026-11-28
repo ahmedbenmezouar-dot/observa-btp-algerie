@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert } from 'lucide-react';
+import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
@@ -60,6 +60,15 @@ export default function Navbar() {
 
           {/* Bouton Bascule Jour / Nuit */}
           <ThemeToggle />
+
+          {/* Lien Statistiques */}
+          <Link
+            href="/statistiques"
+            className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition-all flex items-center justify-center"
+            title="Statistiques de réalisation et de réponse par entreprise"
+          >
+            <BarChart3 className="w-4 h-4 text-primary" />
+          </Link>
 
           {/* Lien Profil & Abonnement */}
           <Link

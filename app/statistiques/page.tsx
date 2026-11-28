@@ -1,0 +1,428 @@
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
+import { useApp } from '../../context/AppContext';
+import { EntrepriseStats } from '../../types';
+import {
+  BarChart3,
+  Building2,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Layers,
+  ArrowUpRight,
+  ShieldAlert,
+  Percent,
+  Search,
+  Users,
+  Award,
+  ChevronDown,
+  Check,
+} from 'lucide-react';
+
+export default function StatistiquesPage() {
+  const { chantiers, observations, activeChantier, switchChantier } = useApp();
+
+  const [selectedChantierFilter, setSelectedChantierFilter] = useState<string>(
+    activeChantier?.id || 'ALL'
+  );
+  const [searchEntreprise, setSearchEntreprise] = useState<string>('');
+
+  // Observations filtrées par chantier
+  const currentObservations = useMemo(() => {
+    if (selectedChantierFilter === 'ALL') {
+      return observations;
+    }
+    return observations.filter((o) => o.chantierId === selectedChantierFilter);
+  }, [observations, selectedChantierFilter]);
+
+  // Statistiques Globales du Chantier
+  const globalStats = useMemo(() => {
+    const total = currentObservations.length;
+    const resolved = currentObservations.filter((o) => o.status === 'VALIDEE').length;
+    const pendingValidation = currentObservations.filter((o) => o.status === 'A_VALIDER').length;
+    const inProgress = currentObservations.filter((o) => o.status === 'EN_COURS').length;
+    const open = currentObservations.filter((o) => o.status === 'OUVERTE').length;
+    const refused = currentObservations.filter((o) => o.status === 'REFUSEE').length;
+    const urgentHse = currentObservations.filter(
+      (o) => (o.severity === 'URGENT_HSE' || o.severity === 'ARRET_CTC') && o.status !== 'VALIDEE'
+    ).length;
+
+    // Taux de Réalisation Global (Résolues / Total)
+    const realizationRate = total > 0 ? Math.round((resolved / total) * 100) : 100;
+
+    // Taux de Réponse Global (Résolues + En validation + En cours / Total)
+    const respondedCount = resolved + pendingValidation + inProgress + refused;
+    const responseRate = total > 0 ? Math.round((respondedCount / total) * 100) : 100;
+
+    return {
+      total,
+      resolved,
+      pendingValidation,
+      inProgress,
+      open,
+      refused,
+      urgentHse,
+      realizationRate,
+      responseRate,
+    };
+  }, [currentObservations]);
+
+  // Statistiques Par Entreprise / Sous-Traitant
+  const statsByEntreprise: EntrepriseStats[] = useMemo(() => {
+    // Récupérer tous les lots des chantiers concernés
+    const targetChantiers =
+      selectedChantierFilter === 'ALL'
+        ? chantiers
+        : chantiers.filter((c) => c.id === selectedChantierFilter);
+
+    const map: Record<string, EntrepriseStats> = {};
+
+    targetChantiers.forEach((c) => {
+      c.lots.forEach((lot) => {
+        const key = lot.companyName;
+        if (!map[key]) {
+          map[key] = {
+            companyName: lot.companyName,
+            lotCode: lot.code,
+            lotName: lot.name,
+            managerName: lot.managerName,
+            managerPhone: lot.managerPhone,
+            totalAssigned: 0,
+            totalResolved: 0,
+            pendingValidation: 0,
+            openCount: 0,
+            refusedCount: 0,
+            urgentHseCount: 0,
+            responseRatePercent: 100,
+            realizationRatePercent: 100,
+            avgResolutionDays: 2.4,
+          };
+        }
+      });
+    });
+
+    // Compter les réserves associées
+    currentObservations.forEach((obs) => {
+      const key = obs.assignedLotCompany;
+      if (!map[key]) {
+        map[key] = {
+          companyName: key,
+          lotCode: obs.lotCode,
+          lotName: obs.lotName,
+          managerName: obs.assignedContactName,
+          managerPhone: obs.assignedPhone,
+          totalAssigned: 0,
+          totalResolved: 0,
+          pendingValidation: 0,
+          openCount: 0,
+          refusedCount: 0,
+          urgentHseCount: 0,
+          responseRatePercent: 100,
+          realizationRatePercent: 100,
+          avgResolutionDays: 2.4,
+        };
+      }
+
+      map[key].totalAssigned += 1;
+      if (obs.status === 'VALIDEE') map[key].totalResolved += 1;
+      else if (obs.status === 'A_VALIDER') map[key].pendingValidation += 1;
+      else if (obs.status === 'REFUSEE') map[key].refusedCount += 1;
+      else map[key].openCount += 1;
+
+      if ((obs.severity === 'URGENT_HSE' || obs.severity === 'ARRET_CTC') && obs.status !== 'VALIDEE') {
+        map[key].urgentHseCount += 1;
+      }
+    });
+
+    // Calculer les taux de réponse et réalisation pour chaque entreprise
+    return Object.values(map)
+      .map((item) => {
+        const total = item.totalAssigned;
+        if (total === 0) {
+          return {
+            ...item,
+            responseRatePercent: 100,
+            realizationRatePercent: 100,
+          };
+        }
+
+        const responded = item.totalResolved + item.pendingValidation + item.refusedCount;
+        const responseRate = Math.round((responded / total) * 100);
+        const realizationRate = Math.round((item.totalResolved / total) * 100);
+
+        return {
+          ...item,
+          responseRatePercent: responseRate,
+          realizationRatePercent: realizationRate,
+        };
+      })
+      .filter((item) => {
+        if (!searchEntreprise.trim()) return true;
+        const q = searchEntreprise.toLowerCase();
+        return (
+          item.companyName.toLowerCase().includes(q) ||
+          item.lotName.toLowerCase().includes(q) ||
+          item.managerName.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.totalAssigned - a.totalAssigned);
+  }, [currentObservations, chantiers, selectedChantierFilter, searchEntreprise]);
+
+  return (
+    <div className="space-y-6 pb-20 animate-fadeIn">
+      {/* 1. Header & Switcher de Chantier */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="w-6 h-6 text-primary" />
+              <h1 className="font-display font-extrabold text-2xl text-slate-900 dark:text-white">
+                Statistiques & Taux de Performance BTP
+              </h1>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+              Analyse détaillée par chantier et par entreprise (Taux de réponse & Taux de réalisation)
+            </p>
+          </div>
+
+          {/* Sélecteur de Chantier */}
+          <div className="relative min-w-[260px]">
+            <select
+              value={selectedChantierFilter}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSelectedChantierFilter(val);
+                if (val !== 'ALL') switchChantier(val);
+              }}
+              className="w-full h-11 pl-9 pr-8 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-display font-extrabold text-xs cursor-pointer focus:outline-none appearance-none"
+            >
+              <option value="ALL">🌐 Vue Globale Tous Chantiers ({chantiers.length})</option>
+              {chantiers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  🏗️ {c.name} ({c.wilayaNumber})
+                </option>
+              ))}
+            </select>
+            <Building2 className="w-4 h-4 text-primary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
+        </div>
+
+        {/* 2. KPIs Majeurs de Réalisation & Réponse */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* Taux de Réalisation */}
+          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/40 space-y-1">
+            <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-bold text-xs">
+              <span>Taux de Réalisation</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="font-display font-black text-2xl text-emerald-700 dark:text-emerald-400">
+              {globalStats.realizationRate}%
+            </div>
+            <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 font-semibold">
+              {globalStats.resolved} / {globalStats.total} réserves clôturées
+            </div>
+          </div>
+
+          {/* Taux de Réponse Sous-traitants */}
+          <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border-2 border-blue-500/40 space-y-1">
+            <div className="flex items-center justify-between text-blue-800 dark:text-blue-300 font-bold text-xs">
+              <span>Taux de Réactivité</span>
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+            </div>
+            <div className="font-display font-black text-2xl text-blue-700 dark:text-blue-400">
+              {globalStats.responseRate}%
+            </div>
+            <div className="text-[10px] text-blue-800/80 dark:text-blue-300/80 font-semibold">
+              Sous-traitants ayant pris en charge
+            </div>
+          </div>
+
+          {/* Réserves en attente validation MOE */}
+          <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-950/40 border-2 border-orange-400/40 space-y-1">
+            <div className="flex items-center justify-between text-orange-800 dark:text-orange-300 font-bold text-xs">
+              <span>À Valider (Levées)</span>
+              <Clock className="w-4 h-4 text-primary" />
+            </div>
+            <div className="font-display font-black text-2xl text-orange-600 dark:text-orange-400">
+              {globalStats.pendingValidation}
+            </div>
+            <div className="text-[10px] text-orange-800/80 dark:text-orange-300/80 font-semibold">
+              Photo soumise par l'entreprise
+            </div>
+          </div>
+
+          {/* Alertes HSE / CTC Non Levées */}
+          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border-2 border-red-500/40 space-y-1">
+            <div className="flex items-center justify-between text-red-800 dark:text-red-300 font-bold text-xs">
+              <span>Urgences HSE / CTC</span>
+              <ShieldAlert className="w-4 h-4 text-red-600" />
+            </div>
+            <div className="font-display font-black text-2xl text-red-600 dark:text-red-400">
+              {globalStats.urgentHse}
+            </div>
+            <div className="text-[10px] text-red-800/80 dark:text-red-300/80 font-semibold">
+              Blocages de coulage / Sécurité
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Tableau de Bord de Performance par Entreprise */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-industrial space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h2 className="font-display font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary" />
+              <span>Classement & Taux de Réalisation par Entreprise ({statsByEntreprise.length})</span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Mesure de l'efficacité et du respect des délais de levée pour chaque sous-traitant
+            </p>
+          </div>
+
+          {/* Recherche Entreprise */}
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchEntreprise}
+              onChange={(e) => setSearchEntreprise(e.target.value)}
+              placeholder="Rechercher entreprise, lot..."
+              className="w-full h-10 pl-9 pr-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-semibold"
+            />
+          </div>
+        </div>
+
+        {/* Tableau Responsive */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+                <th className="p-3.5">Entreprise / Sous-Traitant</th>
+                <th className="p-3.5">Corps d'État (Lot)</th>
+                <th className="p-3.5 text-center">Assignées</th>
+                <th className="p-3.5 text-center">Levées ✓</th>
+                <th className="p-3.5 text-center">Taux Réponse</th>
+                <th className="p-3.5 text-center">Taux Réalisation</th>
+                <th className="p-3.5 text-center">Statut Efficacité</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {statsByEntreprise.map((item, idx) => {
+                const isGood = item.realizationRatePercent >= 75;
+                const isAverage = item.realizationRatePercent >= 40 && item.realizationRatePercent < 75;
+                const isLate = item.realizationRatePercent < 40;
+
+                return (
+                  <tr
+                    key={idx}
+                    className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                  >
+                    {/* Nom Entreprise */}
+                    <td className="p-3.5">
+                      <div className="font-extrabold text-slate-900 dark:text-white text-sm">
+                        {item.companyName}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
+                        {item.managerName} ({item.managerPhone})
+                      </div>
+                    </td>
+
+                    {/* Lot */}
+                    <td className="p-3.5">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold text-[11px]">
+                        Lot {item.lotCode}
+                      </span>
+                      <div className="text-slate-500 dark:text-slate-400 text-[11px] truncate max-w-[180px] mt-0.5">
+                        {item.lotName}
+                      </div>
+                    </td>
+
+                    {/* Total assigné */}
+                    <td className="p-3.5 text-center font-bold text-slate-900 dark:text-white text-sm">
+                      {item.totalAssigned}
+                    </td>
+
+                    {/* Total résolu */}
+                    <td className="p-3.5 text-center">
+                      <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                        {item.totalResolved}
+                      </span>
+                      {item.pendingValidation > 0 && (
+                        <span className="block text-[10px] text-orange-500 font-bold">
+                          +{item.pendingValidation} à valider
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Taux de Réponse */}
+                    <td className="p-3.5 text-center">
+                      <div className="font-extrabold text-blue-600 dark:text-blue-400 text-sm">
+                        {item.responseRatePercent}%
+                      </div>
+                      <div className="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mt-1 overflow-hidden">
+                        <div
+                          className="h-full bg-blue-500 rounded-full"
+                          style={{ width: `${item.responseRatePercent}%` }}
+                        />
+                      </div>
+                    </td>
+
+                    {/* Taux de Réalisation */}
+                    <td className="p-3.5 text-center">
+                      <div
+                        className={`font-black text-base ${
+                          isGood
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : isAverage
+                            ? 'text-amber-500'
+                            : 'text-red-500'
+                        }`}
+                      >
+                        {item.realizationRatePercent}%
+                      </div>
+                      <div className="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mx-auto mt-1 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            isGood ? 'bg-emerald-500' : isAverage ? 'bg-amber-500' : 'bg-red-500'
+                          }`}
+                          style={{ width: `${item.realizationRatePercent}%` }}
+                        />
+                      </div>
+                    </td>
+
+                    {/* Statut Efficacité */}
+                    <td className="p-3.5 text-center">
+                      {isGood && (
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 text-[10px] font-black uppercase inline-flex items-center gap-1">
+                          <Check className="w-3 h-3" />
+                          <span>Très Réactif</span>
+                        </span>
+                      )}
+                      {isAverage && (
+                        <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 text-[10px] font-black uppercase inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          <span>En Cours</span>
+                        </span>
+                      )}
+                      {isLate && (
+                        <span className="px-2.5 py-1 rounded-full bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 text-[10px] font-black uppercase inline-flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>Retard Levée</span>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
