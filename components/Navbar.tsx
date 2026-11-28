@@ -1,13 +1,26 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, BarChart3 } from 'lucide-react';
+import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, BarChart3, User, CreditCard, Shield } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
 
 export default function Navbar() {
   const { currentUser, activeChantier, setIsRoleModalOpen, chantiers, switchChantier } = useApp();
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Fermer le menu lors d'un clic extérieur
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-200">
@@ -70,43 +83,75 @@ export default function Navbar() {
             <BarChart3 className="w-4 h-4 text-primary" />
           </Link>
 
-          {/* Lien Profil & Abonnement */}
-          <Link
-            href="/profil"
-            className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 transition-all flex items-center justify-center"
-            title="Gérer mon Profil & Abonnement BTP"
-          >
-            <UserCheck className="w-4 h-4 text-primary" />
-          </Link>
+          {/* Menu Profil & Rôle transféré dans l'Avatar */}
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+              className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 active:scale-95 transition-all text-left"
+              title="Menu Profil, Abonnement & Rôle"
+            >
+              <div className="relative">
+                <img
+                  src={currentUser.avatar}
+                  alt={currentUser.name}
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-primary/40"
+                />
+                <span className="absolute -bottom-1 -right-1 px-1 py-0.2 bg-slate-800 dark:bg-slate-700 text-white text-[8px] font-black rounded uppercase">
+                  {currentUser.role.substring(0, 3)}
+                </span>
+              </div>
+              <div className="hidden md:flex flex-col">
+                <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
+                  {currentUser.name}
+                </span>
+                <span className="text-[10px] font-bold text-primary uppercase">
+                  {currentUser.roleLabel}
+                </span>
+              </div>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            </button>
 
-          {/* Bouton Rôle Actif */}
-          <button
-            onClick={() => setIsRoleModalOpen(true)}
-            className="flex items-center gap-2.5 p-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 border border-slate-300 dark:border-slate-700 active:scale-95 transition-all text-left"
-            title="Cliquer pour changer de rôle de démonstration"
-          >
-            <div className="relative">
-              <img
-                src={currentUser.avatar}
-                alt={currentUser.name}
-                className="w-8 h-8 rounded-full object-cover ring-2 ring-primary/40"
-              />
-              <span className="absolute -bottom-1 -right-1 px-1 py-0.2 bg-slate-800 dark:bg-slate-700 text-white text-[8px] font-black rounded uppercase">
-                {currentUser.role.substring(0, 3)}
-              </span>
-            </div>
-            <div className="hidden md:flex flex-col">
-              <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-                {currentUser.name}
-              </span>
-              <span className="text-[10px] font-bold text-primary uppercase">
-                {currentUser.roleLabel}
-              </span>
-            </div>
-            <span className="text-[11px] font-extrabold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded shadow-xs hidden sm:inline-block">
-              Changer Rôle
-            </span>
-          </button>
+            {/* Dropdown Menu */}
+            {isUserMenuOpen && (
+              <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-2 z-50 animate-fadeIn space-y-1">
+                {/* Entête Utilisateur */}
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl mb-1">
+                  <div className="font-extrabold text-xs text-slate-900 dark:text-white truncate">
+                    {currentUser.name}
+                  </div>
+                  <div className="text-[11px] text-primary font-bold">
+                    {currentUser.roleLabel}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {currentUser.email}
+                  </div>
+                </div>
+
+                {/* Option 1: Gérer Profil & Abonnement BTP */}
+                <Link
+                  href="/profil"
+                  onClick={() => setIsUserMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-orange-50 hover:text-primary dark:hover:bg-slate-800 transition-colors"
+                >
+                  <CreditCard className="w-4 h-4 text-primary" />
+                  <span>Mon Profil & Abonnement BTP</span>
+                </Link>
+
+                {/* Option 2: Changer de Rôle Démo */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsUserMenuOpen(false);
+                    setIsRoleModalOpen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-left"
+                >
+                  <Shield className="w-4 h-4 text-slate-500" />
+                  <span>Changer de Rôle Démo</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

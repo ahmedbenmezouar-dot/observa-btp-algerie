@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, ClipboardList, Plus, Users, FileSpreadsheet } from 'lucide-react';
+import { Building2, ClipboardList, Plus, Users, BarChart3 } from 'lucide-react';
 
 export default function MobileDock() {
   const pathname = usePathname();
@@ -12,8 +12,8 @@ export default function MobileDock() {
     { label: 'Chantiers', href: '/', icon: Building2 },
     { label: 'Réserves', href: '/observations', icon: ClipboardList },
     { label: 'Nouvelle', href: '/observations/new', icon: Plus, isAction: true },
+    { label: 'Stats', href: '/statistiques', icon: BarChart3 },
     { label: 'Annuaire', href: '/annuaire', icon: Users },
-    { label: 'Export MOA', href: '/export', icon: FileSpreadsheet },
   ];
 
   return (
