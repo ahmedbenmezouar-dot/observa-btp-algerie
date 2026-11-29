@@ -11,7 +11,7 @@ import Footer from '../components/Footer';
 
 export const metadata: Metadata = {
   title: 'OBSERVA BTP Algérie • Suivi & Levée de Réserves Chantier',
-  description: 'Application terrain & direction de suivi des observations et réserves de chantier BTP en Algérie (CTC, BET, MOE, Sous-traitants). Mode hors-ligne intégré.',
+  description: 'Plateforme SaaS algérienne de suivi de chantier, contrôle contradictoire des réserves et conformité.',
   manifest: '/manifest.json',
 };
 

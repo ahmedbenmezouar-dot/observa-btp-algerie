@@ -104,7 +104,7 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-display font-black text-base text-white">
-                Contrôle Contradictoire & Normes Parasismiques (RPA 99 v2003 / CTC Algérie)
+                Plateforme SaaS algérienne de suivi de chantier, contrôle contradictoire des réserves et conformité.
               </span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase border border-emerald-500/30">
                 Officiel DZ

@@ -34,7 +34,7 @@ export default function Footer() {
               </span>
             </div>
             <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
-              Plateforme SaaS algérienne de suivi de chantier, contrôle contradictoire des réserves et conformité aux normes parasismiques (RPA 99 v2003 / CTC Algérie).
+              Plateforme SaaS algérienne de suivi de chantier, contrôle contradictoire des réserves et conformité.
             </p>
             <div className="flex items-center gap-2 pt-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
