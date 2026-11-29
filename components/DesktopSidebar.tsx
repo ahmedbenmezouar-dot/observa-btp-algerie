@@ -26,12 +26,11 @@ export default function DesktopSidebar() {
 
   const links = [
     { label: 'Tableau de bord Chantiers', href: '/', icon: Building2 },
-    { label: 'Promotion Immobilière (VEFA)', href: '/promotion', icon: Sparkles },
-    { label: 'Journal des Observations', href: '/observations', icon: ClipboardList },
+    { label: 'Journal des Réserves BTP', href: '/observations', icon: ClipboardList },
     { label: 'Statistiques & Performance', href: '/statistiques', icon: BarChart3 },
     { label: 'Annuaire & Intervenants', href: '/annuaire', icon: Users },
     { label: 'Rejoindre via Code', href: '/rejoindre', icon: Key, badge: 'INVIT' },
-    { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
+    { label: 'Exports PVs & Rapports CTC', href: '/export', icon: FileSpreadsheet },
     { label: 'Profil & Entreprise BTP', href: '/profil', icon: Users },
     { label: 'Super Admin (Console)', href: '/admin', icon: Crown, badge: 'ROOT' },
     { label: 'Nous Contacter', href: '/contact', icon: HardHat },

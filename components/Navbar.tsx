@@ -36,7 +36,7 @@ export default function Navbar() {
                 OBSERVA<span className="text-primary font-bold text-xs ml-1">BTP</span>
               </span>
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-500 dark:text-slate-400">
-                Algérie • Réserves & Suivi
+                Suivi Chantier & Réserves CTC
               </span>
             </div>
           </Link>

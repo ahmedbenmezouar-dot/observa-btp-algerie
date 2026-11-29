@@ -95,32 +95,32 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* 1.5. NOUVEAU MODULE SPÉCIAL PROMOTION IMMOBILIÈRE */}
-      <section className="bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 rounded-2xl p-4 md:p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fadeIn">
+      {/* 1.5. BANNIÈRE CONFORMITÉ CTC & PARASISMIQUE RPA 99 */}
+      <section className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-4 md:p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-indigo-900/40">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0 shadow-inner">
-            <Sparkles className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-400 shrink-0">
+            <HardHat className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
               <span className="font-display font-black text-base text-white">
-                Module Spécial Promotion Immobilière (VEFA Standing)
+                Contrôle Contradictoire & Normes Parasismiques (RPA 99 v2003 / CTC Algérie)
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-white text-orange-700 text-[10px] font-black uppercase">
-                Nouveau
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase border border-emerald-500/30">
+                Officiel DZ
               </span>
             </div>
-            <p className="text-xs text-orange-100 mt-0.5">
-              Suivi logement par logement, options TMA acquéreurs, bâche à eau, groupe électrogène & génération de PV de remise des clés officiel.
+            <p className="text-xs text-slate-300 mt-0.5">
+              Suivi contradictoire des 18 corps d'état, levée des réserves sous 24h/48h, arrêts de coulage CTC et génération des PVs de réception opposables.
             </p>
           </div>
         </div>
 
         <Link
-          href="/promotion"
-          className="h-10 px-4 bg-white text-orange-600 hover:bg-orange-50 rounded-xl font-display font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0 active:scale-95"
+          href="/observations/new"
+          className="h-10 px-4 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-display font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0 active:scale-95"
         >
-          <span>Ouvrir l'Espace Promotion</span>
+          <span>Nouvelle Réserve CTC</span>
           <ArrowRight className="w-4 h-4" />
         </Link>
       </section>
