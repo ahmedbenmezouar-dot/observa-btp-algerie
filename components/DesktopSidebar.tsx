@@ -34,6 +34,7 @@ export default function DesktopSidebar() {
     { label: 'Rapport Réunion & Export MOA', href: '/export', icon: FileSpreadsheet },
     { label: 'Profil & Entreprise BTP', href: '/profil', icon: Users },
     { label: 'Super Admin (Console)', href: '/admin', icon: Crown, badge: 'ROOT' },
+    { label: 'Nous Contacter', href: '/contact', icon: HardHat },
   ];
 
   return (

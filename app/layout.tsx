@@ -7,6 +7,7 @@ import Navbar from '../components/Navbar';
 import MobileDock from '../components/MobileDock';
 import DesktopSidebar from '../components/DesktopSidebar';
 import RoleSelectorModal from '../components/RoleSelectorModal';
+import Footer from '../components/Footer';
 
 export const metadata: Metadata = {
   title: 'OBSERVA BTP Algérie • Suivi & Levée de Réserves Chantier',
@@ -40,6 +41,7 @@ export default function RootLayout({
                 {children}
               </main>
             </div>
+            <Footer />
             <MobileDock />
             <RoleSelectorModal />
           </AppProvider>
