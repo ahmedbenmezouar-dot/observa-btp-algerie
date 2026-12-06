@@ -34,6 +34,9 @@ export default function StatistiquesPage() {
     activeChantier?.id || 'ALL'
   );
   const [searchEntreprise, setSearchEntreprise] = useState<string>('');
+  const [activeKpiFilter, setActiveKpiFilter] = useState<
+    'REALIZATION' | 'REACTIVITY' | 'PENDING_VALIDATION' | 'URGENT_HSE' | null
+  >(null);
 
   // Observations filtrées par chantier
   const currentObservations = useMemo(() => {
@@ -304,10 +307,20 @@ export default function StatistiquesPage() {
           </div>
         </div>
 
-        {/* 2. KPIs Majeurs de Réalisation & Réponse */}
+        {/* 2. KPIs Majeurs de Réalisation & Réponse (Cliquables pour afficher le détail) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {/* Taux de Réalisation */}
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500/40 space-y-1">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveKpiFilter(activeKpiFilter === 'REALIZATION' ? null : 'REALIZATION')
+            }
+            className={`p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-2 text-left transition-all cursor-pointer active:scale-[0.98] space-y-1 ${
+              activeKpiFilter === 'REALIZATION'
+                ? 'border-emerald-600 ring-2 ring-emerald-400/50 shadow-md'
+                : 'border-emerald-500/40 hover:border-emerald-500 hover:shadow-sm'
+            }`}
+          >
             <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-bold text-xs">
               <span>Taux de Réalisation</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -315,13 +328,26 @@ export default function StatistiquesPage() {
             <div className="font-display font-black text-2xl text-emerald-700 dark:text-emerald-400">
               {globalStats.realizationRate}%
             </div>
-            <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 font-semibold">
-              {globalStats.resolved} / {globalStats.total} réserves clôturées
+            <div className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 font-semibold flex items-center justify-between gap-1">
+              <span>{globalStats.resolved} / {globalStats.total} réserves clôturées</span>
+              <span className="underline font-bold shrink-0">
+                {activeKpiFilter === 'REALIZATION' ? 'Masquer' : 'Voir'}
+              </span>
             </div>
-          </div>
+          </button>
 
           {/* Taux de Réponse Sous-traitants */}
-          <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border-2 border-blue-500/40 space-y-1">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveKpiFilter(activeKpiFilter === 'REACTIVITY' ? null : 'REACTIVITY')
+            }
+            className={`p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border-2 text-left transition-all cursor-pointer active:scale-[0.98] space-y-1 ${
+              activeKpiFilter === 'REACTIVITY'
+                ? 'border-blue-600 ring-2 ring-blue-400/50 shadow-md'
+                : 'border-blue-500/40 hover:border-blue-500 hover:shadow-sm'
+            }`}
+          >
             <div className="flex items-center justify-between text-blue-800 dark:text-blue-300 font-bold text-xs">
               <span>Taux de Réactivité</span>
               <TrendingUp className="w-4 h-4 text-blue-600" />
@@ -329,13 +355,28 @@ export default function StatistiquesPage() {
             <div className="font-display font-black text-2xl text-blue-700 dark:text-blue-400">
               {globalStats.responseRate}%
             </div>
-            <div className="text-[10px] text-blue-800/80 dark:text-blue-300/80 font-semibold">
-              Sous-traitants ayant pris en charge
+            <div className="text-[10px] text-blue-800/80 dark:text-blue-300/80 font-semibold flex items-center justify-between gap-1">
+              <span>Sous-traitants ayant pris en charge</span>
+              <span className="underline font-bold shrink-0">
+                {activeKpiFilter === 'REACTIVITY' ? 'Masquer' : 'Voir'}
+              </span>
             </div>
-          </div>
+          </button>
 
           {/* Réserves en attente validation MOE */}
-          <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-950/40 border-2 border-orange-400/40 space-y-1">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveKpiFilter(
+                activeKpiFilter === 'PENDING_VALIDATION' ? null : 'PENDING_VALIDATION'
+              )
+            }
+            className={`p-4 rounded-xl bg-orange-50 dark:bg-orange-950/40 border-2 text-left transition-all cursor-pointer active:scale-[0.98] space-y-1 ${
+              activeKpiFilter === 'PENDING_VALIDATION'
+                ? 'border-orange-500 ring-2 ring-orange-400/50 shadow-md'
+                : 'border-orange-400/40 hover:border-orange-500 hover:shadow-sm'
+            }`}
+          >
             <div className="flex items-center justify-between text-orange-800 dark:text-orange-300 font-bold text-xs">
               <span>À Valider (Levées)</span>
               <Clock className="w-4 h-4 text-primary" />
@@ -343,13 +384,26 @@ export default function StatistiquesPage() {
             <div className="font-display font-black text-2xl text-orange-600 dark:text-orange-400">
               {globalStats.pendingValidation}
             </div>
-            <div className="text-[10px] text-orange-800/80 dark:text-orange-300/80 font-semibold">
-              Photo soumise par l'entreprise
+            <div className="text-[10px] text-orange-800/80 dark:text-orange-300/80 font-semibold flex items-center justify-between gap-1">
+              <span>Photo soumise par l'entreprise</span>
+              <span className="underline font-bold shrink-0">
+                {activeKpiFilter === 'PENDING_VALIDATION' ? 'Masquer' : 'Voir'}
+              </span>
             </div>
-          </div>
+          </button>
 
           {/* Alertes HSE / CTC Non Levées */}
-          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border-2 border-red-500/40 space-y-1">
+          <button
+            type="button"
+            onClick={() =>
+              setActiveKpiFilter(activeKpiFilter === 'URGENT_HSE' ? null : 'URGENT_HSE')
+            }
+            className={`p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border-2 text-left transition-all cursor-pointer active:scale-[0.98] space-y-1 ${
+              activeKpiFilter === 'URGENT_HSE'
+                ? 'border-red-600 ring-2 ring-red-400/50 shadow-md'
+                : 'border-red-500/40 hover:border-red-500 hover:shadow-sm'
+            }`}
+          >
             <div className="flex items-center justify-between text-red-800 dark:text-red-300 font-bold text-xs">
               <span>Urgences HSE / CTC</span>
               <ShieldAlert className="w-4 h-4 text-red-600" />
@@ -357,11 +411,124 @@ export default function StatistiquesPage() {
             <div className="font-display font-black text-2xl text-red-600 dark:text-red-400">
               {globalStats.urgentHse}
             </div>
-            <div className="text-[10px] text-red-800/80 dark:text-red-300/80 font-semibold">
-              Blocages de coulage / Sécurité
+            <div className="text-[10px] text-red-800/80 dark:text-red-300/80 font-semibold flex items-center justify-between gap-1">
+              <span>Blocages de coulage / Sécurité</span>
+              <span className="underline font-bold shrink-0">
+                {activeKpiFilter === 'URGENT_HSE' ? 'Masquer' : 'Voir'}
+              </span>
             </div>
-          </div>
+          </button>
         </div>
+
+        {/* Panneau Dynamique Détaillé au clic sur un bloc KPI */}
+        {activeKpiFilter && (() => {
+          const kpiConfig = {
+            REALIZATION: {
+              title: 'Réserves Clôturées & Validées',
+              accent: 'border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20',
+              badge: 'bg-emerald-600 text-white',
+              items: currentObservations.filter((o) => o.status === 'VALIDEE'),
+            },
+            REACTIVITY: {
+              title: 'Réserves Prises en Charge par les Sous-traitants',
+              accent: 'border-blue-300 bg-blue-50/50 dark:bg-blue-950/20',
+              badge: 'bg-blue-600 text-white',
+              items: currentObservations.filter((o) => o.status !== 'OUVERTE'),
+            },
+            PENDING_VALIDATION: {
+              title: 'Levées en Attente de Validation MOE / CTC',
+              accent: 'border-orange-300 bg-orange-50/50 dark:bg-orange-950/20',
+              badge: 'bg-orange-600 text-white',
+              items: currentObservations.filter((o) => o.status === 'A_VALIDER'),
+            },
+            URGENT_HSE: {
+              title: 'Urgences HSE & Arrêts de Coulage CTC Actifs',
+              accent: 'border-red-300 bg-red-50/50 dark:bg-red-950/20',
+              badge: 'bg-red-600 text-white',
+              items: currentObservations.filter(
+                (o) => (o.severity === 'URGENT_HSE' || o.severity === 'ARRET_CTC') && o.status !== 'VALIDEE'
+              ),
+            },
+          }[activeKpiFilter];
+
+          return (
+            <div className={`p-4 rounded-xl border-2 space-y-3 animate-fadeIn ${kpiConfig.accent}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
+                <div className="flex items-center gap-2">
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${kpiConfig.badge}`}>
+                    {kpiConfig.items.length}
+                  </span>
+                  <h3 className="font-display font-extrabold text-sm text-slate-900 dark:text-white">
+                    {kpiConfig.title}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/observations"
+                    className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+                  >
+                    <span>Ouvrir le Journal</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setActiveKpiFilter(null)}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100"
+                  >
+                    Fermer ✕
+                  </button>
+                </div>
+              </div>
+
+              {kpiConfig.items.length === 0 ? (
+                <div className="p-4 bg-white/80 dark:bg-slate-900/60 rounded-xl text-center space-y-2">
+                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                    Aucune réserve correspondante pour ce périmètre.
+                  </p>
+                  {selectedChantierFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedChantierFilter('ALL')}
+                      className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-hover transition-colors"
+                    >
+                      🌐 Afficher tous les chantiers ({observations.length} réserves)
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                  {kpiConfig.items.map((obs) => (
+                    <Link
+                      key={obs.id}
+                      href={`/observations/${obs.id}`}
+                      className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-primary shadow-2xs flex flex-col justify-between gap-2 transition-all group"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-black text-primary">
+                          #{obs.code}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-extrabold text-slate-700 dark:text-slate-300 uppercase">
+                          {obs.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <div className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-primary line-clamp-2">
+                        {obs.title}
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
+                        <span className="truncate">
+                          Lot {obs.lotCode} • {obs.assignedLotCompany}
+                        </span>
+                        <span className="font-semibold shrink-0 ml-2">
+                          {obs.location.bloc} / {obs.location.etage}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* 3. Tableau de Bord de Performance par Entreprise */}

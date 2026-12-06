@@ -694,24 +694,25 @@ function NewObservationContent() {
           {/* SÉLECTEUR SPÉCIAL POUR LES CHANTIERS DE PROMOTION IMMOBILIÈRE */}
           {isChantierPromotion ? (
             <div className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 rounded-xl space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+              <div className="space-y-2">
+                <span className="text-xs font-extrabold text-emerald-900 dark:text-emerald-200 block">
                   Type d'emplacement dans la Résidence :
                 </span>
-                <div className="flex gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedZonePromotion('LOGEMENT');
                       setZone('Séjour / Logement');
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                    className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center sm:flex-col gap-1.5 text-center transition-all ${
                       selectedZonePromotion === 'LOGEMENT'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                        ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-400/50'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-50/70'
                     }`}
                   >
-                    🏢 Appartement (Logement)
+                    <span className="text-base leading-none">🏢</span>
+                    <span>Appartement (Logement)</span>
                   </button>
                   <button
                     type="button"
@@ -721,13 +722,14 @@ function NewObservationContent() {
                       setZone('Hall / Cage d’escalier');
                       setRepere('Parties Communes');
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                    className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center sm:flex-col gap-1.5 text-center transition-all ${
                       selectedZonePromotion === 'PARTIES_COMMUNES'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                        ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-400/50'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-50/70'
                     }`}
                   >
-                    🚶 Parties Communes
+                    <span className="text-base leading-none">🚶</span>
+                    <span>Parties Communes</span>
                   </button>
                   <button
                     type="button"
@@ -737,13 +739,14 @@ function NewObservationContent() {
                       setZone('Façades / Aménagements Extérieurs');
                       setRepere('Extérieur / Voirie');
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                    className={`w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center sm:flex-col gap-1.5 text-center transition-all ${
                       selectedZonePromotion === 'EXTERIEUR'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-white text-slate-700 border hover:bg-slate-50'
+                        ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-400/50'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-50/70'
                     }`}
                   >
-                    🌳 Extérieurs & Voirie
+                    <span className="text-base leading-none">🌳</span>
+                    <span>Extérieurs & Voirie</span>
                   </button>
                 </div>
               </div>

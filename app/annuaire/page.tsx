@@ -509,16 +509,32 @@ export default function AnnuairePage() {
       {/* 1. Header & Switcher de Chantier */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-industrial space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="font-display font-extrabold text-2xl text-slate-900 tracking-tight">
                 Annuaire & Chantiers Assignés
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-black">
-                {currentChantierIntervenants.length} personnes
+            </div>
+            {/* Groupe de compteurs amélioré & lisible sur mobile */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white text-xs font-extrabold whitespace-nowrap shadow-xs">
+                <Users className="w-3.5 h-3.5 text-orange-400" />
+                <span>{currentChantierIntervenants.length} personnes</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold whitespace-nowrap">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{currentChantierIntervenants.filter((i) => i.status === 'ACTIF').length} actifs</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 text-amber-600" />
+                <span>{currentChantierIntervenants.filter((i) => i.status === 'EN_ATTENTE').length} en attente</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold whitespace-nowrap">
+                <AlertCircle className="w-3.5 h-3.5 text-slate-400" />
+                <span>{currentChantierIntervenants.filter((i) => i.status === 'NON_INVITE').length} à inviter</span>
               </span>
             </div>
-            <p className="text-xs text-slate-500 font-semibold mt-0.5">
+            <p className="text-xs text-slate-500 font-semibold">
               Affichage du nom de chantier d'affectation pour chaque intervenant invité
             </p>
           </div>

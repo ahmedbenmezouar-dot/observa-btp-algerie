@@ -125,79 +125,110 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      {/* 2. Dalles Métriques & Indicateurs Clés (KPI) */}
+      {/* 2. Dalles Métriques & Indicateurs Clés (KPI) — Cliquables */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Chantiers en cours */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-industrial flex flex-col justify-between min-h-[105px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedWilaya('ALL');
+            setSelectedProgramme('ALL');
+            setOnlyHse(false);
+            setSearchQuery('');
+            document.getElementById('liste-chantiers')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 hover:shadow-md active:scale-[0.98] shadow-industrial flex flex-col justify-between min-h-[105px] text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between w-full">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400 group-hover:text-blue-600 transition-colors">
               Chantiers
             </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Building2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-display font-extrabold text-3xl text-slate-900">
-              {totalChantiers}
-            </span>
-            <span className="text-xs font-bold text-slate-500">Actifs</span>
+          <div className="mt-2 flex items-baseline justify-between w-full">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display font-extrabold text-3xl text-slate-900 dark:text-white">
+                {totalChantiers}
+              </span>
+              <span className="text-xs font-bold text-slate-500">Actifs</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
           </div>
-        </div>
+        </button>
 
         {/* Réserves Ouvertes */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-industrial flex flex-col justify-between min-h-[105px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">
+        <Link
+          href="/observations?status=OPEN"
+          className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-400 hover:shadow-md active:scale-[0.98] shadow-industrial flex flex-col justify-between min-h-[105px] text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between w-full">
+            <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400 group-hover:text-orange-600 transition-colors">
               Réserves
             </span>
-            <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-950/60 text-orange-600 flex items-center justify-center group-hover:scale-110 transition-transform">
               <ClipboardList className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-display font-extrabold text-3xl text-slate-900">
-              {totalOpenObservations}
-            </span>
-            <span className="text-xs font-bold text-slate-500">À traiter</span>
+          <div className="mt-2 flex items-baseline justify-between w-full">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display font-extrabold text-3xl text-slate-900 dark:text-white">
+                {totalOpenObservations}
+              </span>
+              <span className="text-xs font-bold text-slate-500">À traiter</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-orange-600 group-hover:translate-x-0.5 transition-all" />
           </div>
-        </div>
+        </Link>
 
         {/* Urgences HSE / CTC */}
-        <div className="bg-red-600 text-white p-4 rounded-xl shadow-md flex flex-col justify-between min-h-[105px]">
-          <div className="flex items-center justify-between">
+        <Link
+          href="/observations?severity=HSE"
+          className="bg-red-600 hover:bg-red-700 active:scale-[0.98] text-white p-4 rounded-xl shadow-md hover:shadow-lg flex flex-col justify-between min-h-[105px] text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between w-full">
             <span className="text-[11px] font-extrabold uppercase tracking-wide text-red-100">
               Urgences HSE / CTC
             </span>
-            <div className="w-8 h-8 rounded-lg bg-red-700 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-red-700 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
               <ShieldAlert className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-display font-extrabold text-3xl text-white">
-              {totalUrgentHse}
-            </span>
-            <span className="text-xs font-bold text-red-100">Critiques</span>
+          <div className="mt-2 flex items-baseline justify-between w-full">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display font-extrabold text-3xl text-white">
+                {totalUrgentHse}
+              </span>
+              <span className="text-xs font-bold text-red-100">Critiques</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-red-200 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
           </div>
-        </div>
+        </Link>
 
         {/* Taux de Résolution */}
-        <div className="bg-emerald-600 text-white p-4 rounded-xl shadow-md flex flex-col justify-between min-h-[105px]">
-          <div className="flex items-center justify-between">
+        <Link
+          href="/statistiques"
+          className="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white p-4 rounded-xl shadow-md hover:shadow-lg flex flex-col justify-between min-h-[105px] text-left transition-all cursor-pointer group"
+        >
+          <div className="flex items-center justify-between w-full">
             <span className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-100">
               Taux Résolution
             </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="font-display font-extrabold text-3xl text-white">
-              {resolutionRate}%
-            </span>
-            <span className="text-xs font-bold text-emerald-100">Clôturées</span>
+          <div className="mt-2 flex items-baseline justify-between w-full">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display font-extrabold text-3xl text-white">
+                {resolutionRate}%
+              </span>
+              <span className="text-xs font-bold text-emerald-100">Clôturées</span>
+            </div>
+            <ArrowRight className="w-4 h-4 text-emerald-200 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* 3. Barre de Recherche et Filtres par Wilaya / Type */}
@@ -326,7 +357,7 @@ export default function DashboardPage() {
       </section>
 
       {/* 4. Liste des Projets & Chantiers */}
-      <section className="space-y-4">
+      <section id="liste-chantiers" className="space-y-4 scroll-mt-20">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <h2 className="font-display font-extrabold text-lg text-slate-900">
