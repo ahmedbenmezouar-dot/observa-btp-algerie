@@ -788,28 +788,28 @@ export default function AnnuairePage() {
           return (
             <div
               key={item.id}
-              className={`bg-white rounded-2xl p-4 border-2 shadow-industrial flex flex-col justify-between gap-3.5 transition-all ${
+              className={`bg-white rounded-2xl p-4 border-2 shadow-industrial flex flex-col justify-between gap-3.5 transition-all overflow-hidden ${
                 isSelected ? 'border-primary bg-orange-50/20 shadow-md' : 'border-slate-200 hover:border-slate-300'
               }`}
             >
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 {/* En-tête de la carte avec checkbox & statut */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0 flex-1">
                     <input
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => handleToggleSelect(item.id)}
-                      className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer accent-orange-500 mt-1"
+                      className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer accent-orange-500 mt-1 shrink-0"
                     />
                     <div className="w-10 h-10 rounded-xl bg-slate-100 text-primary flex items-center justify-center shrink-0">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <h3 className="font-display font-extrabold text-sm text-slate-900 truncate">
                         {item.name}
                       </h3>
-                      <div className="text-[11px] font-bold text-primary truncate">
+                      <div className="text-[11px] font-bold text-primary leading-snug break-words line-clamp-2">
                         {item.role}
                       </div>
                     </div>

@@ -537,11 +537,11 @@ export default function ProfilAbonnementPage() {
                     switchUser(e.target.value);
                     refreshData();
                   }}
-                  className="sm:col-span-2 h-11 px-3 bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-800 rounded-xl text-slate-900 dark:text-white font-bold text-xs"
+                  className="sm:col-span-2 w-full max-w-full min-w-0 h-11 px-3 bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-800 rounded-xl text-slate-900 dark:text-white font-bold text-xs truncate"
                 >
                   {allUsers.map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.role === 'SUPER_ADMIN' ? '👑 ' : ''}{u.name} — {u.roleLabel} ({u.company})
+                      {u.role === 'SUPER_ADMIN' ? '👑 ' : ''}{u.name} • {u.roleLabel}
                     </option>
                   ))}
                 </select>

@@ -385,31 +385,31 @@ ${currentUrl}`;
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-24 animate-fadeIn">
       {/* 1. Header Navigation */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 text-xs font-extrabold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-xs"
+          className="flex items-center gap-2 text-xs font-extrabold text-slate-700 hover:text-slate-900 bg-white border border-slate-200 px-3 py-2 rounded-xl shadow-xs whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>Retour aux réserves</span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* BOUTON WHATSAPP */}
           <a
             href={getWhatsAppUrl('STANDARD')}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-2 rounded-xl shadow-xs transition-all"
+            className="flex items-center gap-1.5 text-xs font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-3 py-2 rounded-xl shadow-xs transition-all whitespace-nowrap shrink-0"
             title="Notifier le sous-traitant sur WhatsApp"
           >
-            <WhatsAppIcon className="w-4 h-4 text-emerald-700" />
+            <WhatsAppIcon className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>Envoyer WhatsApp</span>
           </a>
 
           <button
             onClick={() => setIsRoleModalOpen(true)}
-            className="text-[11px] font-bold text-primary bg-orange-50 border border-orange-200 px-2.5 py-1.5 rounded-lg"
+            className="text-[11px] font-bold text-primary bg-orange-50 border border-orange-200 px-2.5 py-2 rounded-xl whitespace-nowrap"
           >
             Vue en tant que : <span className="font-extrabold">{currentUser.role}</span> (Changer)
           </button>
@@ -419,24 +419,24 @@ ${currentUrl}`;
       {/* 2. Observation Header Card */}
       <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-industrial space-y-4">
         <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono text-2xl font-black text-primary tracking-tight">
+          <div className="min-w-0 w-full">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="font-mono text-xl sm:text-2xl font-black text-primary tracking-tight whitespace-nowrap shrink-0">
                 #{observation.code}
               </span>
               {observation.severity === 'ARRET_CTC' && (
-                <span className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-xs uppercase flex items-center gap-1.5 animate-pulse">
-                  <AlertOctagon className="w-4 h-4" />
+                <span className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-extrabold text-xs uppercase flex items-center gap-1.5 animate-pulse whitespace-nowrap shrink-0">
+                  <AlertOctagon className="w-4 h-4 shrink-0" />
                   <span>Arrêt CTC Immédiat</span>
                 </span>
               )}
               {observation.severity === 'URGENT_HSE' && (
-                <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-extrabold text-xs uppercase flex items-center gap-1.5">
-                  <ShieldAlert className="w-4 h-4" />
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-extrabold text-xs uppercase flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
                   <span>Urgent HSE</span>
                 </span>
               )}
-              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-black uppercase">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-black uppercase whitespace-nowrap shrink-0">
                 {observation.status}
               </span>
             </div>
@@ -486,22 +486,22 @@ ${currentUrl}`;
         </div>
 
         {/* Entreprise Assignée & Contact */}
-        <div className="p-3.5 bg-orange-50/70 border border-orange-200 rounded-xl flex items-center justify-between gap-3 text-xs">
-          <div>
-            <div className="text-[10px] uppercase font-extrabold text-orange-900">
+        <div className="p-3.5 bg-orange-50/70 border border-orange-200 rounded-xl flex flex-col gap-3 text-xs">
+          <div className="space-y-0.5 min-w-0">
+            <div className="text-[10px] uppercase font-extrabold text-orange-900 whitespace-nowrap">
               Entreprise Responsable
             </div>
-            <div className="font-extrabold text-slate-900 text-sm">
+            <div className="font-extrabold text-slate-900 text-sm break-words">
               {observation.assignedLotCompany}
             </div>
-            <div className="text-slate-600 font-semibold">
+            <div className="text-slate-600 font-semibold break-words">
               Contact : {observation.assignedContactName} ({observation.assignedPhone})
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-orange-200/70">
             <a
               href={`tel:${observation.assignedPhone}`}
-              className="h-10 px-3 rounded-lg bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              className="h-10 px-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all whitespace-nowrap"
             >
               Appeler
             </a>
@@ -509,9 +509,9 @@ ${currentUrl}`;
               href={getWhatsAppUrl('STANDARD')}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-10 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+              className="h-10 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all whitespace-nowrap"
             >
-              <WhatsAppIcon className="w-4 h-4" />
+              <WhatsAppIcon className="w-4 h-4 shrink-0" />
               <span>WhatsApp</span>
             </a>
           </div>
