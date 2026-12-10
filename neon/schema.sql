@@ -320,3 +320,21 @@ CREATE INDEX IF NOT EXISTS idx_invitations_invite_code ON chantier_invitations(i
 CREATE INDEX IF NOT EXISTS idx_lots_chantier ON lots(chantier_id);
 CREATE INDEX IF NOT EXISTS idx_profiles_email ON profiles(email);
 CREATE INDEX IF NOT EXISTS idx_profiles_org ON profiles(organisation_id);
+
+-- L. ABONNEMENTS NOTIFICATIONS PUSH PWA (Web Push VAPID)
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id VARCHAR(255),
+  user_email VARCHAR(255),
+  user_role VARCHAR(100),
+  chantier_id VARCHAR(255),
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_agent TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS idx_push_subs_chantier ON push_subscriptions(chantier_id);

@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { Building2, UserCheck, Bell, ChevronDown, ShieldAlert, User, CreditCard, Shield, Sparkles, Crown, Key } from 'lucide-react';
 import Link from 'next/link';
 import ThemeToggle from './ThemeToggle';
+import PushNotificationButton from './PushNotificationButton';
 
 export default function Navbar() {
   const { currentUser, activeChantier, setIsRoleModalOpen, chantiers, switchChantier } = useApp();
@@ -100,6 +101,9 @@ export default function Navbar() {
               <span>{activeChantier.urgentHseCount} Urgent HSE / CTC</span>
             </div>
           )}
+
+          {/* Bouton Notifications Push PWA */}
+          <PushNotificationButton />
 
           {/* Bouton Bascule Jour / Nuit */}
           <ThemeToggle />

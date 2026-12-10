@@ -11,6 +11,7 @@ import {
   syncObservationToNeon,
   syncInvitationToNeon,
 } from '../lib/neon-service';
+import { triggerObservationPush } from '../lib/push-notifications';
 import {
   initializeStorage,
   getStoredChantiers,
@@ -153,12 +154,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addObservation = (obs: Observation) => {
     persistObservation(obs);
     syncObservationToNeon(obs).catch(err => console.warn('Neon sync obs error:', err));
+    const prefix =
+      obs.severity === 'ARRET_CTC'
+        ? '🚨 ARRÊT CTC'
+        : obs.severity === 'URGENT_HSE'
+        ? '⚠️ URGENT HSE'
+        : '📋 Nouvelle Réserve';
+    triggerObservationPush({
+      title: `${prefix} #${obs.code} — Lot ${obs.lotCode}`,
+      message: `${obs.title} (${obs.location.bloc} • ${obs.location.etage}) — ${obs.assignedLotCompany}`,
+      url: `/observations/${obs.id}`,
+      severity: obs.severity,
+      chantierId: obs.chantierId,
+    });
     refreshData();
   };
 
   const updateObservation = (obs: Observation) => {
     persistObservation(obs);
     syncObservationToNeon(obs).catch(err => console.warn('Neon sync obs error:', err));
+    if (obs.status === 'A_VALIDER' || obs.status === 'VALIDEE' || obs.status === 'ORDRE_SERVICE') {
+      const statusLabel =
+        obs.status === 'A_VALIDER'
+          ? '📸 Levée soumise à validation'
+          : obs.status === 'VALIDEE'
+          ? '✅ Réserve clôturée & validée'
+          : '⚖️ Ordre de Service émis';
+      triggerObservationPush({
+        title: `${statusLabel} #${obs.code}`,
+        message: `${obs.title} — ${obs.assignedLotCompany}`,
+        url: `/observations/${obs.id}`,
+        severity: obs.severity,
+        chantierId: obs.chantierId,
+      });
+    }
     refreshData();
   };
 
